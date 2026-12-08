@@ -26,6 +26,9 @@ import '../../../data/repositories/ship_repository.dart';
 import '../../../data/services/pull_requests.dart';
 import '../../../data/services/engines/attachments.dart';
 import '../../../domain/models/chat.dart';
+import '../../../data/services/machine_load.dart';
+import '../../../data/services/remote/remote_crypto.dart';
+import '../../../data/services/remote/remote_link.dart';
 
 enum SessionActivity { idle, working, needsYou, unread }
 
@@ -661,6 +664,55 @@ class SidebarViewModel extends ChangeNotifier {
       const {SessionActivity.needsYou, SessionActivity.working}.contains(activityOfAll(threads));
 
   /// Settles the chat of [threads]: its threads read, the chat at the bottom.
+  /// The person's other computers (Settings, Phone), by name, each with
+  /// its pairing link.
+  List<({String name, String link})> get computers => [
+    for (final c in _settings.settings.computers)
+      if (Pairing.parse(c) case final p?) (name: p.name, link: c),
+  ];
+
+  /// Moves [s] to the computer paired by [link]: its conversation becomes a
+  /// new chat there, in the same project when that computer has it, and this
+  /// one is marked done with a line saying where it went. Null when moved;
+  /// otherwise what went wrong, in plain words.
+  Future<String?> moveChat(Session s, String link, {RemoteLink Function(Pairing)? linkFor}) async {
+    final p = Pairing.parse(link);
+    if (p == null) {
+      return "That computer's pairing no longer reads: pair it again in Settings, Phone.";
+    }
+    if (_conversations.of(s.id).busy) return 'It is still working: move it once it stops.';
+    await _conversations.load(s.id);
+    final items = [for (final i in _conversations.of(s.id).items) i.toJson()];
+    final remote = await originOf(s.repo ?? s.cwd);
+    final there = (linkFor ?? RemoteLink.new)(p);
+    try {
+      await there.connect().timeout(const Duration(seconds: 10));
+      final moved = await there.moveChat(
+        title: s.title,
+        items: items,
+        from: Platform.localHostname,
+        cwd: s.repo ?? s.cwd,
+        remote: remote,
+      );
+      if (moved == null) {
+        return '${p.name} did not answer: is Helmy open there, with Phone on?';
+      }
+      _conversations.note(
+        s.id,
+        moved.found
+            ? 'Moved to ${p.name}: carry on there, in the same project.'
+            : 'Moved to ${p.name}, which does not have this project: it starts in the folder '
+                  'it last worked in there.',
+      );
+      await settleChat([_sessions.byId(s.id) ?? s]);
+      return null;
+    } on Object {
+      return '${p.name} could not be reached: is Helmy open there, with Phone on?';
+    } finally {
+      there.dispose();
+    }
+  }
+
   Future<void> settleChat(List<Session> threads) async {
     final chats = _chats;
     final chatId = threads.firstOrNull?.chatId;

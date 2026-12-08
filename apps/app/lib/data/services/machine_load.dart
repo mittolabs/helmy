@@ -134,3 +134,12 @@ String loadLine(MachineLoad l) {
     if (l.diskFree != null) '${gb(l.diskFree!)} disk free',
   ].join(' · ');
 }
+
+/// The `origin` remote of the repository at [dir], without a trailing
+/// ".git"; null when it has none.
+Future<String?> originOf(String dir) async {
+  final out = await _run('git', ['-C', dir, 'remote', 'get-url', 'origin']);
+  final url = out?.trim();
+  if (url == null || url.isEmpty) return null;
+  return url.endsWith('.git') ? url.substring(0, url.length - 4) : url;
+}
