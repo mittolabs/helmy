@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:helmy/data/services/engines/engine_router.dart';
 import 'package:helmy/data/services/engines/usage_meter.dart';
 import 'package:helmy/data/services/remote/remote_crypto.dart';
 import 'package:helmy/data/services/remote/remote_link.dart';
+import 'package:helmy/data/services/remote/port_forward.dart';
 import 'package:helmy/domain/models/settings.dart';
 import 'package:helmy/data/services/remote/remote_host.dart';
 import 'package:helmy/data/services/remote/remote_server.dart';
@@ -177,6 +179,62 @@ void main() {
     expect(made.title, 'Settings', reason: 'named after the page sent alone');
     expect(File(first.attachments.single).readAsStringSync(), contains('only its address came'));
   });
+
+  test('another computer asks how much room this one has, and is told what it measured', () async {
+    final link = RemoteLink(
+      Pairing(hosts: const ['127.0.0.1'], port: port, key: key, name: 'Studio'),
+    );
+    addTearDown(link.dispose);
+    await link.connect();
+    await until(() => link.state == LinkState.connected);
+    final load = await link.load();
+    expect(load, isNotNull);
+    if (Platform.isMacOS || Platform.isLinux) {
+      expect(load!.memTotal, greaterThan(0));
+      expect(load.memFree, inInclusiveRange(1, load.memTotal!));
+      expect(load.diskFree, inInclusiveRange(1, load.diskTotal!));
+    }
+  });
+
+  test(
+    'a dev server on the other computer opens here, through a port that forwards to it',
+    () async {
+      final dev = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => dev.close(force: true));
+      dev.listen((r) async {
+        final sent = await utf8.decodeStream(r);
+        r.response.headers.contentType = ContentType.html;
+        r.response.write('<h1>${r.method} ${r.uri}${sent.isEmpty ? '' : ' $sent'}</h1>');
+        await r.response.close();
+      });
+      final link = RemoteLink(
+        Pairing(hosts: const ['127.0.0.1'], port: port, key: key, name: 'Studio'),
+      );
+      addTearDown(link.dispose);
+      await link.connect();
+      await until(() => link.state == LinkState.connected);
+      final fwd = await PortForward.start(link, dev.port);
+      addTearDown(fwd.stop);
+      final http = HttpClient();
+      addTearDown(http.close);
+
+      final get = await (await http.getUrl(fwd.url.resolve('/app?x=1'))).close();
+      expect(get.statusCode, 200);
+      expect(get.headers.contentType?.mimeType, 'text/html');
+      expect(await utf8.decodeStream(get), '<h1>GET /app?x=1</h1>');
+
+      final post = await http.postUrl(fwd.url.resolve('/save'));
+      post.write('hi');
+      expect(await utf8.decodeStream(await post.close()), '<h1>POST /save hi</h1>');
+
+      // Nothing there: said, not hung.
+      final closed = await PortForward.start(link, 1);
+      addTearDown(closed.stop);
+      final none = await (await http.getUrl(closed.url)).close();
+      expect(none.statusCode, 502);
+      expect(await utf8.decodeStream(none), contains('Nothing is listening on port 1'));
+    },
+  );
 
   test('a phone without the key is closed on, and told nothing', () async {
     final ws = await WebSocket.connect('ws://127.0.0.1:$port/ws');

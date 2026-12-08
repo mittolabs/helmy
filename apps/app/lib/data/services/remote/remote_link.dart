@@ -12,6 +12,7 @@ import '../../../domain/models/chat_item.dart';
 import '../chat_apps.dart';
 import 'remote_crypto.dart';
 import 'served.dart';
+import '../machine_load.dart';
 
 /// A thread as a phone sees it: enough for its row and its state.
 typedef RemoteThread = ({
@@ -290,6 +291,10 @@ class RemoteLink extends ChangeNotifier {
       trouble = null;
     }
     switch (m['type']) {
+      case 'load':
+        _load?.complete(loadFromJson(m.cast()));
+      case 'forward':
+        _forwards['${m['ask']}']?.complete(m.cast());
       case 'state':
         chats = [
           for (final j in (m['chats'] as List? ?? const []).whereType<Map>())
@@ -401,6 +406,54 @@ class RemoteLink extends ChangeNotifier {
       _send({'type': 'question', 'id': id, 'request': prompt.requestId, 'answers': prompt.answers});
 
   Future<void> interrupt(String id) => _send({'type': 'interrupt', 'id': id});
+
+  final _forwards = <String, Completer<Map<String, Object?>?>>{};
+  var _forwardCount = 0;
+
+  /// [method] [path] on [port] of the other computer's loopback: its status,
+  /// headers and body (base64), or its trouble; null when it did not answer.
+  Future<Map<String, Object?>?> forward({
+    required int port,
+    required String method,
+    required String path,
+    Map<String, String> headers = const {},
+    List<int> body = const [],
+  }) async {
+    final ask = 'fwd-${_forwardCount++}';
+    final waiting = _forwards[ask] = Completer<Map<String, Object?>?>();
+    await _send({
+      'type': 'forward',
+      'ask': ask,
+      'port': port,
+      'method': method,
+      'path': path,
+      'headers': headers,
+      if (body.isNotEmpty) 'body': base64.encode(body),
+    });
+    try {
+      return await waiting.future.timeout(const Duration(seconds: 45));
+    } on TimeoutException {
+      return null;
+    } finally {
+      _forwards.remove(ask);
+    }
+  }
+
+  Completer<MachineLoad?>? _load;
+
+  /// How much room the computer at the other end has, as it measures it;
+  /// null when it did not answer in time.
+  Future<MachineLoad?> load() async {
+    final waiting = _load ??= Completer<MachineLoad?>();
+    await _send({'type': 'load'});
+    try {
+      return await waiting.future.timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      return null;
+    } finally {
+      _load = null;
+    }
+  }
 
   /// A new chat on the Mac, starting with [text]; [made] says its id.
   final _starting = <String, Completer<String>>{};

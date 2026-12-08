@@ -54,7 +54,11 @@ class PhoneShell extends StatefulWidget {
     required this.onUnpair,
     required this.look,
     required this.onLook,
+    this.leaveLabel = 'Pair with another computer',
   });
+
+  /// What leaving says: pairing anew on a phone; going back, opened on a desktop.
+  final String leaveLabel;
   final RemoteLink link;
   final VoidCallback onUnpair;
   final PhoneLook look;
@@ -148,6 +152,7 @@ class _PhoneShellState extends State<PhoneShell> {
         link: link,
         look: widget.look,
         onLook: widget.onLook,
+        leaveLabel: widget.leaveLabel,
         onUnpair: () {
           Navigator.of(sheet).pop();
           widget.onUnpair();
@@ -837,11 +842,13 @@ class _Settings extends StatelessWidget {
     required this.look,
     required this.onLook,
     required this.onUnpair,
+    required this.leaveLabel,
   });
   final RemoteLink link;
   final PhoneLook look;
   final ValueChanged<PhoneLook> onLook;
   final VoidCallback onUnpair;
+  final String leaveLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -883,12 +890,7 @@ class _Settings extends StatelessWidget {
                   : 'The work happens on the computer. The phone shows it and says what to do.',
               style: muted,
             ),
-            Button(
-              variant: .outline,
-              size: .sm,
-              onPressed: onUnpair,
-              child: const Text('Pair with another computer'),
-            ),
+            Button(variant: .outline, size: .sm, onPressed: onUnpair, child: Text(leaveLabel)),
           ]),
           card([
             Text('Appearance', style: t.text.base.copyWith(fontWeight: .w600)),

@@ -17,6 +17,8 @@ import '../engines/attachments.dart';
 import 'remote_crypto.dart';
 import 'remote_page.dart';
 import 'screen_source.dart';
+import '../machine_load.dart';
+import 'port_forward.dart';
 
 /// Helmy on this Mac, reachable from a paired phone: its chats, each one's
 /// conversation as it goes, and sending, approving and stopping. One
@@ -339,6 +341,12 @@ class RemoteServer {
         await _send(c, _conversation(id, from: 0));
       case 'close':
         c.open.remove(id);
+      // Another computer of the person's asking how much room this one has.
+      // A dev server on this computer, asked for from another of the person's.
+      case 'forward':
+        await _send(c, await answerForward(m.cast()));
+      case 'load':
+        await _send(c, {'type': 'load', ...loadToJson(await measureLoad())});
       case 'send':
         final s = _sessions.byId(id);
         final text = '${m['text'] ?? ''}'.trim();

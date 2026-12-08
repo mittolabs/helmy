@@ -24,6 +24,7 @@ import '../ui/onboarding/view_models/onboarding_view_model.dart';
 import '../ui/onboarding/widgets/onboarding_screen.dart';
 import '../ui/core/windows.dart';
 import '../data/services/engines/acp/free_agent.dart';
+import '../ui/phone/computer_window.dart';
 
 GoRouter router(String initialLocation) => GoRouter(
   initialLocation: initialLocation,
@@ -115,6 +116,12 @@ GoRouter router(String initialLocation) => GoRouter(
       ],
     ),
     // The first run, the whole window: no sidebar until Helmy is ready.
+    // Another of the person's computers, opened over its pairing: the whole window.
+    GoRoute(
+      path: '/computer/:index',
+      builder: (context, state) =>
+          ComputerWindow(index: int.tryParse(state.pathParameters['index'] ?? '') ?? -1),
+    ),
     GoRoute(
       path: '/welcome',
       builder: (context, state) => _Kept(
