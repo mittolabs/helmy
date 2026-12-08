@@ -19,6 +19,7 @@ import 'remote_page.dart';
 import 'screen_source.dart';
 import '../machine_load.dart';
 import 'port_forward.dart';
+import '../../../utils/platform.dart';
 
 /// Helmy on this Mac, reachable from a paired phone: its chats, each one's
 /// conversation as it goes, and sending, approving and stopping. One
@@ -424,6 +425,26 @@ class RemoteServer {
         if (!c.watching || screen == null || m['input'] is! Map) return;
         final wrong = await screen.input((m['input'] as Map).cast());
         if (wrong != null) await _send(c, {'type': 'screen', 'on': true, 'trouble': _says(wrong)});
+      // A chat moved here from another of the person's computers.
+      case 'move':
+        final (folder, found) = await _projectFor('${m['cwd'] ?? ''}', '${m['remote'] ?? ''}');
+        final made = await _sessions.create(cwd: folder, title: '${m['title'] ?? ''}');
+        if (made case Ok(value: final s)) {
+          final items = [
+            for (final j in (m['items'] as List? ?? const []).whereType<Map>())
+              ChatItem.fromJson(j.cast()),
+          ];
+          final from = '${m['from'] ?? 'another computer'}';
+          await _conversations.adopt(
+            s.id,
+            items,
+            note: found
+                ? 'Moved here from $from. The next message carries what was said.'
+                : "Moved here from $from, whose project is not on this computer: it "
+                      'starts in $folder. The next message carries what was said.',
+          );
+          await _send(c, {'type': 'moved', 'ask': m['ask'], 'id': s.id, 'found': found});
+        }
       case 'new':
         final cwd = _sessions.sessions.where((s) => s.sideOf == null).firstOrNull?.cwd;
         final text = '${m['text'] ?? ''}'.trim();
@@ -449,6 +470,23 @@ class RemoteServer {
           }
         }
     }
+  }
+
+  /// Where a moved chat works: [cwd] when this computer has that folder, a
+  /// project it knows whose `origin` is [remote], or (not found) where it
+  /// last worked.
+  Future<(String, bool)> _projectFor(String cwd, String remote) async {
+    if (cwd.isNotEmpty && Directory(cwd).existsSync()) return (cwd, true);
+    final known = {
+      for (final s in _sessions.sessions) ...[?s.repo, s.cwd],
+    }.where((d) => Directory(d).existsSync());
+    if (remote.isNotEmpty) {
+      for (final d in known) {
+        if (await originOf(d) == remote) return (d, true);
+      }
+    }
+    final last = _sessions.sessions.where((s) => s.sideOf == null).firstOrNull?.cwd;
+    return (last != null && Directory(last).existsSync() ? last : homeDir, false);
   }
 
   /// Every chat and its threads, for the phone's list.

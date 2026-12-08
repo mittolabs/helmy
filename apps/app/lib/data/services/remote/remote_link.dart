@@ -320,6 +320,9 @@ class RemoteLink extends ChangeNotifier {
         ]);
         c.busy = m['busy'] == true;
         c.heldUntil = DateTime.tryParse('${m['heldUntil'] ?? ''}');
+      case 'moved':
+        _moving['${m['ask']}']?.complete((id: '${m['id']}', found: m['found'] == true));
+        return;
       case 'made':
         // One this link started for itself (a background agent): its own.
         if (_starting.remove('${m['ask'] ?? ''}') case final waiting?) {
@@ -457,6 +460,40 @@ class RemoteLink extends ChangeNotifier {
 
   /// A new chat on the Mac, starting with [text]; [made] says its id.
   final _starting = <String, Completer<String>>{};
+
+  /// Moves a chat here to there: [items] (as JSON) become a new chat named
+  /// [title], in the same project if that computer has it ([cwd] there, or
+  /// a folder whose `origin` is [remote]). Nothing is sent to an agent: its
+  /// first message there carries what was said. The new chat's id, and
+  /// whether the project was found; null when it did not answer in time.
+  Future<({String id, bool found})?> moveChat({
+    required String title,
+    required List<Map<String, Object?>> items,
+    required String from,
+    String? cwd,
+    String? remote,
+  }) async {
+    final ask = 'move-${DateTime.now().microsecondsSinceEpoch}';
+    final waiting = _moving[ask] = Completer<({String id, bool found})>();
+    await _send({
+      'type': 'move',
+      'ask': ask,
+      'title': title,
+      'items': items,
+      'from': from,
+      'cwd': ?cwd,
+      'remote': ?remote,
+    });
+    try {
+      return await waiting.future.timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      return null;
+    } finally {
+      _moving.remove(ask);
+    }
+  }
+
+  final _moving = <String, Completer<({String id, bool found})>>{};
 
   /// Starts a chat there with [text], in [cwd] (else where it last worked):
   /// its id, or null when it did not answer in time.

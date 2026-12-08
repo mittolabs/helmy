@@ -19,6 +19,8 @@ import 'package:helmy/data/services/remote/remote_server.dart';
 import 'package:helmy/domain/browser_page.dart';
 import 'package:helmy/domain/models/chat_item.dart';
 import 'package:helmy/domain/models/session.dart';
+import 'package:helmy/data/repositories/settings_repository.dart';
+import 'package:helmy/ui/shell/view_models/sidebar_view_model.dart';
 import 'package:helmy/utils/result.dart';
 
 import '../testing/fake_repositories.dart';
@@ -233,6 +235,94 @@ void main() {
       final none = await (await http.getUrl(closed.url)).close();
       expect(none.statusCode, 502);
       expect(await utf8.decodeStream(none), contains('Nothing is listening on port 1'));
+    },
+  );
+
+  test(
+    'a chat moved here from another computer keeps what was said, in the same project',
+    () async {
+      // Here: one chat, two turns, in a folder the other computer also has.
+      final hereRoot = await Directory.systemTemp.createTemp('here');
+      addTearDown(() => deleteFolder(hereRoot));
+      final here = storageAt(hereRoot);
+      final hereSessions = SessionRepositoryLocal(here);
+      final meter = UsageMeter();
+      final hereRepo = ConversationRepositoryEngines(
+        engines: EngineRegistry([]),
+        router: HeadroomRouter(meter),
+        meter: meter,
+        storage: here,
+        sessions: hereSessions,
+      );
+      addTearDown(hereRepo.dispose);
+      final settings = SettingsRepositoryLocal(here);
+      final p = Pairing(hosts: const ['127.0.0.1'], port: port, key: key, name: 'Studio');
+      await settings.save(settings.settings.copyWith(computers: [p.link]));
+      final mine =
+          (await hereSessions.create(cwd: root.path, title: 'Budget') as Ok).value as Session;
+      // Its chat, as the list makes one for each thread when it loads.
+      final hereChats = ChatRepository(here, hereSessions);
+      await hereChats.load();
+      addTearDown(hereChats.dispose);
+      hereRepo.of(mine.id)
+        ..loaded = true
+        ..items.addAll([UserMessage('How much is left?'), AssistantText('a', 'About \$420.')]);
+      final sidebar = SidebarViewModel(
+        sessions: hereSessions,
+        conversations: hereRepo,
+        settings: settings,
+        chats: hereChats,
+      );
+      addTearDown(sidebar.dispose);
+      expect(sidebar.computers.single.name, 'Studio');
+
+      expect(await sidebar.moveChat(mine, p.link), isNull);
+      final moved = sessions.sessions.singleWhere((x) => x.title == 'Budget');
+      expect(moved.cwd, root.path);
+      final there = repo.of(moved.id).items;
+      expect((there[0] as UserMessage).text, 'How much is left?');
+      expect((there[1] as AssistantText).text, 'About \$420.');
+      expect((there.last as Notice).text, contains('The next message carries what was said'));
+      // Here: said where it went, and done.
+      expect(
+        (hereRepo.of(mine.id).items.last as Notice).text,
+        'Moved to Studio: carry on there, in the same project.',
+      );
+      expect(sidebar.isSettled(hereSessions.byId(mine.id)!), isTrue);
+
+      // A path that computer does not have: found by the project's origin.
+      final project = Directory('${root.path}/budget')..createSync();
+      await Process.run('git', ['init', '-q', project.path]);
+      await Process.run('git', [
+        '-C',
+        project.path,
+        'remote',
+        'add',
+        'origin',
+        'https://github.com/acme/budget.git',
+      ]);
+      await sessions.create(cwd: project.path, title: 'Earlier');
+      final link = RemoteLink(p);
+      addTearDown(link.dispose);
+      await link.connect();
+      final byOrigin = await link.moveChat(
+        title: 'Elsewhere',
+        items: const [],
+        from: 'Laptop',
+        cwd: '/Users/someone-else/budget',
+        remote: 'https://github.com/acme/budget',
+      );
+      expect(byOrigin!.found, isTrue);
+      expect(sessions.byId(byOrigin.id)!.cwd, project.path);
+      // Neither: it says so.
+      final lost = await link.moveChat(
+        title: 'Lost',
+        items: const [],
+        from: 'Laptop',
+        cwd: '/nowhere',
+      );
+      expect(lost!.found, isFalse);
+      expect((repo.of(lost.id).items.last as Notice).text, contains('is not on this computer'));
     },
   );
 

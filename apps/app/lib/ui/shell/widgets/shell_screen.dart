@@ -530,6 +530,18 @@ class ShellScreen extends StatelessWidget {
           },
           child: Text(archived ? 'Unarchive' : 'Archive'),
         ),
+        // To another of the person's computers: one thread at a time.
+        if (all.length == 1)
+          for (final c in viewModel.computers)
+            MenuItem(
+              leading: const AshlarIcon(AshlarIconsRoundedStroke.arrowUpRight, size: 16),
+              onPressed: () async {
+                final trouble = await viewModel.moveChat(first, c.link);
+                if (!context.mounted) return;
+                showToast(context, title: trouble ?? 'Moved "$title" to ${c.name}');
+              },
+              child: Text('Move to ${c.name}'),
+            ),
         const MenuSeparator(),
         MenuItem(
           destructive: true,
