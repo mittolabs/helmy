@@ -20,5 +20,4 @@ void main() {
     expect(issuesIn('Fix #12, then look at (#120) and #7', all).map((i) => i.number), [12, 120]);
     expect(issuesIn('issue#12 is not a mention', all), isEmpty);
   });
-
 }
