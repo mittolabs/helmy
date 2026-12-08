@@ -30,8 +30,17 @@ enum Fix {
   installDeviceInput,
 
   /// Let Helmy choose the connection again, for a chat held to one that
-  /// cannot answer now (Developer mode), and send the message again.
+  /// cannot answer now, and send the message again.
   chooseForMe,
+
+  /// Start the next part of long work, fresh, from its note.
+  nextPart,
+
+  /// Shrink a long conversation into a summary.
+  compact,
+
+  /// Carry on work Helmy closed in the middle of.
+  carryOn,
 
   /// Nothing to press: it fixes itself, at [Problem.until].
   wait;
@@ -48,6 +57,9 @@ enum Fix {
     allowScreenRecording => 'allow-screen-recording',
     installDeviceInput => 'install-device-input',
     chooseForMe => 'choose-for-me',
+    nextPart => 'next-part',
+    compact => 'compact',
+    carryOn => 'carry-on',
     wait => 'wait',
   };
 
@@ -68,6 +80,9 @@ enum Fix {
     allowScreenRecording => 'Allow Screen Recording',
     installDeviceInput => 'Install it',
     chooseForMe => 'Let Helmy choose',
+    nextPart => 'Start the next part',
+    compact => 'Compact it',
+    carryOn => 'Carry on',
     wait => '',
   };
 }

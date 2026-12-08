@@ -75,9 +75,11 @@ class _General extends StatelessWidget {
         ),
         _Row(
           title: 'Resume chats after restart',
-          description:
-              'Chats at work when Helmy closed (quit, an update, a crash) pick up where they '
-              'stopped when it opens again.',
+          description: s.carryOnAfterRestart
+              ? 'Chats at work when Helmy closed (quit, an update, a crash) pick up where they '
+                    'stopped when it opens again, by themselves.'
+              : 'Chats at work when Helmy closed offer to carry on when it opens again; '
+                    'turn this on to have them carry on by themselves.',
           control: Switch(
             value: s.carryOnAfterRestart,
             semanticLabel: 'Resume chats after restart',

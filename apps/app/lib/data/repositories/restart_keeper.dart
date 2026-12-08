@@ -6,10 +6,11 @@ import 'conversation_repository.dart';
 import 'session_repository.dart';
 
 /// Chats at work when Helmy closed (quit, an update, a crash, a restart of
-/// the computer) carry on when it opens again. Which sessions are working is
+/// the computer) offer to carry on when it opens again, or carry on by
+/// themselves where the person turned that on (decision 0017: nothing is
+/// sent that the person did not ask for). Which sessions are working is
 /// written down as it changes; what was written when Helmy last ran is read
-/// at the start, and each of those sessions is asked to pick up where it
-/// stopped.
+/// at the start.
 class RestartKeeper {
   RestartKeeper(this._storage, this._sessions, this._conversations, {bool Function()? enabled})
     : _enabled = enabled ?? (() => true);
@@ -36,11 +37,14 @@ class RestartKeeper {
     _conversations.addListener(_save);
     final ids = [for (final id in (before is List ? before : const []).whereType<String>()) id];
     await _storage.write(_file, const <String>[]);
-    if (!_enabled()) return const [];
     final carried = <String>[];
     for (final id in ids) {
       final s = _sessions.byId(id);
       if (s == null || s.archived) continue;
+      if (!_enabled()) {
+        await _conversations.offerCarryOn(id);
+        continue;
+      }
       await _conversations.load(id);
       final r = await _conversations.send(s, carryOn, from: 'Helmy, after a restart');
       if (r is Ok) carried.add(id);

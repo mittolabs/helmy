@@ -213,6 +213,12 @@ Future<void> runFix(
     case .chooseForMe:
       await vm.setPin(null);
       await vm.retry();
+    case .nextPart:
+      await vm.startNextPart();
+    case .compact:
+      await vm.compact();
+    case .carryOn:
+      await vm.carryOnAfterRestart();
     case .signIn || .startLocal:
       final ok = await vm.applyFix(fix, engineId: engineId);
       if (ok) {
