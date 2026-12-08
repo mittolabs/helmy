@@ -1814,7 +1814,7 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
   Future<void> clearGoal() => _goal(session!, const GoalClear());
 
   /// Who decides what this chat's agent asks to do.
-  ApprovalMode get approvals => session?.approvals ?? .helmy;
+  ApprovalMode get approvals => session?.approvals ?? .edits;
 
   Future<void> setApprovals(ApprovalMode mode) async {
     final s = session;

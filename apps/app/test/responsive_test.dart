@@ -309,8 +309,8 @@ void main() {
             '1 waiting',
             '1 working',
             'feature/a-branch-name-long-enough-to-crowd-the-tray',
-            // Who approves, and the model: Helmy decides, on Auto, at first.
-            'Helmy decides',
+            // Who approves, and the model: edits allowed, on Auto, at first.
+            'Allow edits',
             'Auto',
           ],
           '+1 −1',

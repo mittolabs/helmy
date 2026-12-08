@@ -305,6 +305,14 @@ class _ChatScreenState extends State<ChatScreen> {
       return .handled;
     }
     final meta = Desktop.current.commandHeld;
+    // Shift+Tab steps through who approves, as in Claude Code.
+    if (key == LogicalKeyboardKey.tab &&
+        e is KeyDownEvent &&
+        HardwareKeyboard.instance.isShiftPressed &&
+        widget.bar == null) {
+      unawaited(vm.setApprovals(vm.approvals.next));
+      return .handled;
+    }
     if (key == LogicalKeyboardKey.tab && _suggestions.isNotEmpty) {
       _take(_suggestions[_picked.clamp(0, _suggestions.length - 1)]);
       return .handled;
