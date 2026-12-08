@@ -458,19 +458,57 @@ class ConversationRepositoryEngines extends ConversationRepository {
     return offline;
   }
 
-  Future<void> _decide(_Turn turn) async {
+  /// Routing read ahead, by thread: the words read while the person paused,
+  /// and what was decided about them. Used only when exactly those words go.
+  final _prepared = <String, ({String text, Future<Decision?> decision})>{};
+
+  @override
+  void prepare(String sessionId, String text) {
+    final t = text.trim();
+    final s = _sessions.byId(sessionId);
+    // Nothing to read, a command, or held to one connection: nothing waits.
+    if (_decider == null || t.isEmpty || t.startsWith('/') || (s != null && _pinOf(s) != null)) {
+      _prepared.remove(sessionId);
+      return;
+    }
+    if (_prepared[sessionId]?.text == t) return;
+    // Ahead of time only with the model already in memory: never loaded for
+    // words that may not be sent.
+    _prepared[sessionId] = (
+      text: t,
+      decision: () async {
+        final offline = await checkReach();
+        return _decider.decide(
+          t,
+          route: offline,
+          onlyIfLoaded: true,
+          timeout: const Duration(seconds: 2),
+        );
+      }(),
+    );
+  }
+
+  Future<void> _decide(_Turn turn, {String? sessionId}) async {
     turn.decided = true;
+    final ahead = sessionId == null ? null : _prepared.remove(sessionId);
     if (turn.text.startsWith('/') || turn.attachments.isNotEmpty) {
       turn.needs.add(Capability.tools);
       return;
     }
     final offline = await checkReach();
-    final d = await _decider?.decide(
-      turn.text,
-      route: offline,
-      onlyIfLoaded: !offline,
-      timeout: offline ? const Duration(seconds: 30) : const Duration(seconds: 2),
-    );
+    final matched = ahead != null && ahead.text == turn.text.trim();
+    final read = matched ? await ahead.decision : null;
+    // Online it was asked just as a send asks (only with the model in
+    // memory), so its answer stands, none included. Offline a send may load
+    // the model, so an empty read is asked again.
+    final d = matched && (read != null || !offline)
+        ? read
+        : await _decider?.decide(
+            turn.text,
+            route: offline,
+            onlyIfLoaded: !offline,
+            timeout: offline ? const Duration(seconds: 30) : const Duration(seconds: 2),
+          );
     if (d != null) turn.needs.addAll(d.services);
     if (d == null || !d.direct) turn.needs.add(Capability.tools);
   }
@@ -487,7 +525,7 @@ class ConversationRepositoryEngines extends ConversationRepository {
           ..decided = true
           ..needs.add(Capability.tools);
       } else {
-        await _decide(turn);
+        await _decide(turn, sessionId: sessionId);
       }
     }
     turn.routedAt ??= DateTime.now();

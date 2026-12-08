@@ -1607,7 +1607,15 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
     _draft = text;
     _draftTimer?.cancel();
     _draftTimer = Timer(const Duration(milliseconds: 700), saveDraft);
+    // Half a second's pause: routing reads it now, not on send.
+    _routeTimer?.cancel();
+    _routeTimer = Timer(
+      const Duration(milliseconds: 500),
+      () => _conversations.prepare(sessionId, text),
+    );
   }
+
+  Timer? _routeTimer;
 
   /// Keeps what is in the message box now (the thread is being left).
   Future<void> saveDraft() async {
@@ -2146,6 +2154,7 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
   void dispose() {
     _disposed = true;
     _draftTimer?.cancel();
+    _routeTimer?.cancel();
     _attention?.left(sessionId);
     browser?.opener(sessionId, null);
     browser?.deviceOpener(sessionId, null);
