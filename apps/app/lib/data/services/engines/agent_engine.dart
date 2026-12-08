@@ -14,6 +14,10 @@ class const EngineLaunch({
   /// page in its Preview panel).
   final String? sessionId,
 
+  /// Folders beyond [cwd] the agent may read and change: other repositories
+  /// the chat's work spans.
+  final List<String> moreFolders = const [],
+
   /// What Helmy has learned working with the person (LessonRepository),
   /// as instructions.
   final String? lessons,

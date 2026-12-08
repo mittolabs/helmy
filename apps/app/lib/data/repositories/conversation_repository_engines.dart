@@ -966,6 +966,7 @@ class ConversationRepositoryEngines extends ConversationRepository {
           resumeId: session.threads[engineId]?.resumeId,
           sessionId: session.id,
           sandbox: _sandbox(),
+          moreFolders: session.moreFolders,
           lessons: _lessons == null
               ? null
               : LessonRepository.asInstructions(_lessons.forProject(session.repo ?? session.cwd)),

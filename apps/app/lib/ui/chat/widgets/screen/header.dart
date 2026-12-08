@@ -387,6 +387,11 @@ class _FolderButton extends StatelessWidget {
     if (dir != null) await vm.changeFolder(dir);
   }
 
+  Future<void> _add() async {
+    final dir = await getDirectoryPath(initialDirectory: cwd, confirmButtonText: 'Add');
+    if (dir != null) await vm.setMoreFolder(dir);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AshlarTheme.of(context);
@@ -409,6 +414,20 @@ class _FolderButton extends StatelessWidget {
             (false, false) => 'Change folder...',
           }),
         ),
+        // Other repositories the work spans: the agents may work in them too.
+        if (!scratch) ...[
+          for (final f in vm.session?.moreFolders ?? const <String>[])
+            MenuItem(
+              leading: const AshlarIcon(AshlarIconsRoundedStroke.x, size: 16),
+              onPressed: vm.busy ? null : () => vm.setMoreFolder(f, remove: true),
+              child: Text('Stop working in ${tildePath(f)}'),
+            ),
+          MenuItem(
+            leading: const AshlarIcon(AshlarIconsRoundedStroke.folderPlus, size: 16),
+            onPressed: vm.busy ? null : _add,
+            child: const Text('Add another folder...'),
+          ),
+        ],
       ],
       builder: (context, menu) => Tooltip(
         message: scratch ? 'No project: a folder of its own' : tildePath(cwd),

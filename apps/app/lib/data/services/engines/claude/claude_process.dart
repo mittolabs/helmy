@@ -47,6 +47,7 @@ class ClaudeProcess {
 
     /// Helmy's skills, as a plugin folder (SkillStore.pluginDir).
     String? pluginDir,
+    List<String> addDirs = const [],
   }) async {
     final process = await Process.start(
       binary,
@@ -66,6 +67,7 @@ class ClaudeProcess {
         if (settings != null) ...['--settings', jsonEncode(settings)],
         if (appendSystemPrompt != null) ...['--append-system-prompt', appendSystemPrompt],
         if (pluginDir != null) ...['--plugin-dir', pluginDir],
+        for (final d in addDirs) ...['--add-dir', d],
         if (toolsUrl != null || servers.isNotEmpty) ...[
           '--mcp-config',
           jsonEncode({

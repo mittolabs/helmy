@@ -658,6 +658,9 @@ class _CodexRun implements EngineRun {
         'model': ?launch.model,
       };
       _turnExtras = {
+        // Other folders the chat spans, writable as its own is.
+        if (launch.moreFolders.isNotEmpty && sandbox == 'workspace-write')
+          'sandboxPolicy': {'type': 'workspaceWrite', 'writableRoots': launch.moreFolders},
         'effort': ?launch.effort,
         // Its "Fast" tier.
         if (launch.fast) 'serviceTier': 'priority',

@@ -2111,6 +2111,22 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
     await _sessions.delete(sessionId);
   }
 
+  /// Adds [dir] to the folders the chat's agents work in, or takes it out
+  /// with [remove]. Between turns: each connection starts again with them.
+  Future<void> setMoreFolder(String dir, {bool remove = false}) async {
+    final s = session;
+    if (s == null || busy || dir == s.cwd) return;
+    final now = remove
+        ? [
+            for (final f in s.moreFolders)
+              if (f != dir) f,
+          ]
+        : {...s.moreFolders, dir}.toList();
+    await _conversations.stop(sessionId);
+    await _sessions.save(s.copyWith(moreFolders: now));
+    notifyListeners();
+  }
+
   /// Moves the session to another folder. The engines' threads belong to the
   /// old folder, so each starts a new one there and is handed the conversation.
   Future<void> changeFolder(String cwd) async {
