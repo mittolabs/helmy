@@ -148,6 +148,9 @@ abstract class ConversationRepository extends ChangeNotifier {
 
   /// Carries on work Helmy closed in the middle of, as the person asked.
   Future<void> carryOnAfterRestart(String sessionId) async {}
+  /// Starts a fresh session in the chat: the conversation stays on screen,
+  /// and no connection is handed it again.
+  Future<void> clear(String sessionId) async {}
 
   /// Applies a new permission level to whatever runs this session.
   Future<void> setLevel(String sessionId, PermissionLevel level);

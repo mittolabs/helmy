@@ -1802,13 +1802,45 @@ class ConversationRepositoryEngines extends ConversationRepository {
         (id: e.info.id, name: e.info.name, models: await e.models()),
   ];
 
+  /// `/clear`: a fresh session in the same chat.
+  static const clearCommand = SlashCommand(
+    name: 'clear',
+    description: 'Start a fresh session in this chat; what is above stays here to read',
+  );
+
+  @override
+  Future<void> clear(String sessionId) async {
+    final session = _sessions.byId(sessionId);
+    final c = of(sessionId);
+    if (session == null || c.busy) return;
+    await stop(sessionId);
+    c.items.add(
+      Notice('Cleared. The next message starts a fresh session; what is above is not sent.'),
+    );
+    // Every connection starts a new thread that has seen all of it, so none
+    // of it is handed over again.
+    await _sessions.save(
+      session.copyWith(
+        threads: {
+          for (final id in {...session.threads.keys, ?session.lastEngineId})
+            id: EngineThread(seen: c.items.length),
+        },
+      ),
+    );
+    _wrappedUp.remove(sessionId);
+    await _persist(sessionId);
+    if (!_disposed) notifyListeners();
+  }
+
   @override
   String? connectionName(String engineId) => _engines.byId(engineId)?.info.name;
 
   @override
   Future<List<SlashCommand>> commands(Session session) async {
-    final seen = <String>{};
+    // Helmy's own, which no connection is sent.
+    final seen = <String>{'clear'};
     final all = <SlashCommand>[
+      clearCommand,
       for (final k in skills?.skills ?? const <Skill>[])
         if (seen.add(k.name)) SlashCommand(name: k.name, description: k.description),
     ];

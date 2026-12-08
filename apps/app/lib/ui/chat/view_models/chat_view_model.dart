@@ -1689,6 +1689,11 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
     }
     // `/goal`: the chat's standing goal, kept by Helmy.
     if (!hasExtras) {
+      // `/clear`: a fresh session in this chat, as in Claude Code.
+      if (text.trim() == '/clear') {
+        await _conversations.clear(sessionId);
+        return const .ok(null);
+      }
       if (goalCommand(text) case final command?) return _goal(s, command);
     }
     if (comments.isNotEmpty) {
