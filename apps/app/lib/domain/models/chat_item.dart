@@ -407,6 +407,10 @@ class TurnSummary extends ChatItem {
   /// "chosen by you".
   String? why;
 
+  /// What it used of its plan's 5-hour window (0 to 1), measured from the
+  /// readings before and after; null when no new reading came between them.
+  double? windowShare;
+
   @override
   Map<String, Object?> toJson() => {
     'kind': 'turn',
@@ -419,6 +423,7 @@ class TurnSummary extends ChatItem {
     'model': ?model,
     'effort': ?effort,
     'why': ?why,
+    'windowShare': ?windowShare,
   };
 
   static TurnSummary fromJson(Map<String, Object?> json) =>
@@ -432,7 +437,8 @@ class TurnSummary extends ChatItem {
         ..engineId = json['engineId'] as String?
         ..model = json['model'] as String?
         ..effort = json['effort'] as String?
-        ..why = json['why'] as String?;
+        ..why = json['why'] as String?
+        ..windowShare = (json['windowShare'] as num?)?.toDouble();
 }
 
 /// A picture an engine made, kept as the file it saved.

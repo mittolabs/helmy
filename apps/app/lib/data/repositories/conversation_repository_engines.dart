@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../domain/models/chat_item.dart';
 import '../../domain/models/engine.dart';
+import '../../domain/usage_summary.dart';
 import '../../domain/models/permission_rule.dart';
 import '../../domain/models/session.dart';
 import '../../utils/result.dart';
@@ -62,6 +63,10 @@ class _Turn {
   DateTime? firstAt;
   final Set<String> tried = {};
   String? engineId;
+
+  /// Its connection's usage as last read when it started there: what the
+  /// answer used of the 5-hour window is the difference to the next reading.
+  Usage? usageBefore;
 
   /// Begun by the agent itself, not by a message: it is never sent elsewhere.
   bool unasked = false;
@@ -612,6 +617,7 @@ class ConversationRepositoryEngines extends ConversationRepository {
       }
       turn
         ..engineId = id
+        ..usageBefore = _meter.usageOf(id)
         ..tried.add(id);
       final run = await _runFor(session, id);
       if (run == null) {
@@ -1137,7 +1143,8 @@ class ConversationRepositoryEngines extends ConversationRepository {
         ?..engineId = engineId
         ..model = run.status.model
         ..effort = pin?.engineId == engineId ? pin?.effort : null
-        ..why = turn.why;
+        ..why = turn.why
+        ..windowShare = windowShare(turn.usageBefore, _meter.usageOf(engineId));
     }
     if (turn != null && (turn.said != null || turn.limitSwitched)) {
       // Before the turn's summary, so the turn still reads as done.
