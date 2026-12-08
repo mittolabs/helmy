@@ -473,7 +473,18 @@ class ConversationRepositoryEngines extends ConversationRepository {
   /// Sends [turn] to the engine the router picks, trying the next on failure.
   Future<void> _dispatch(String sessionId, _Turn turn) async {
     final c = of(sessionId);
-    if (!turn.decided) await _decide(turn);
+    if (!turn.decided) {
+      final held = _sessions.byId(sessionId);
+      if (held != null && _pinOf(held) != null) {
+        // Held to one connection: it goes there whatever the message needs,
+        // so it waits on no model to read it first (up to 2 s).
+        turn
+          ..decided = true
+          ..needs.add(Capability.tools);
+      } else {
+        await _decide(turn);
+      }
+    }
     turn.routedAt ??= DateTime.now();
     while (true) {
       final session = _sessions.byId(sessionId);
