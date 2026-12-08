@@ -205,6 +205,20 @@ void main() {
       expect(Approvals.byThePerson(note), isFalse);
     });
 
+    test('the note arriving after the turn does not ask again, and again', () async {
+      final engine = EchoEngine(['Done.'])
+        ..steerable = true
+        ..steerArrivesLate = true
+        ..contextUsed = ConversationRepositoryEngines.wrapUpAt + 5000
+        ..answerAfter = const Duration(milliseconds: 50);
+      repo = make(engine);
+      final s = await chat();
+      await repo.send(s, 'Is he doing the bare minimum?');
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(engine.steered.length, lessThanOrEqualTo(1), reason: 'never in a loop');
+      expect(repo.of(s.id).busy, isFalse);
+    });
+
     test('a connection that takes nothing mid-turn is not asked, nor sent it later', () async {
       final engine = EchoEngine(['Done.'])
         ..contextUsed = ConversationRepositoryEngines.wrapUpAt + 5000
