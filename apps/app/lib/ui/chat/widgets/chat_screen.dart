@@ -762,6 +762,18 @@ class _ChatScreenState extends State<ChatScreen> {
                                           state.clearSelection();
                                         },
                                       ),
+                                    // A side chat about the words chosen: quoted
+                                    // there, for the person to ask about.
+                                    if (_chosen.trim().isNotEmpty && widget.bar == null)
+                                      ContextMenuButtonItem(
+                                        label: 'Ask in a side chat',
+                                        onPressed: () {
+                                          final quote = _chosen;
+                                          state.hideToolbar();
+                                          state.clearSelection();
+                                          unawaited(vm.sideChat(quote: quote));
+                                        },
+                                      ),
                                   ],
                                 ),
                                 child: MessageScroller(

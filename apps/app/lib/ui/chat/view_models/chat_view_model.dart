@@ -88,6 +88,10 @@ class PanelTab {
   String? codeLanguage;
   bool hasUnsavedEdits = false;
 
+  /// A side chat's words to quote in its first message, for the person to
+  /// ask about: put in its box, never sent by itself.
+  String? quote;
+
   /// A browser tab's address.
   String? url;
 
@@ -381,13 +385,14 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
   /// Starts a side chat beside this session, from all it knows, in a tab of
   /// its own, asking [ask] there when given. Its first edit is asked about,
   /// whatever this session may do.
-  Future<void> sideChat({String? ask}) async {
+  Future<void> sideChat({String? ask, String? quote}) async {
     final s = session;
     if (s == null) return;
     final made = await _sessions.create(cwd: s.cwd, sideOf: s.id);
     if (made case Ok(:final value)) {
       await _conversations.copy(s.id, value.id, upTo: items.length - 1, note: sideChatNote);
       openSide(value.id, ask: ask);
+      if (quote != null) tabs.where((t) => t.sideId == value.id).firstOrNull?.quote = quote;
     }
   }
 
