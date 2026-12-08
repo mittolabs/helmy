@@ -328,6 +328,11 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() => _suggestions = const []);
       return .handled;
     }
+    // Esc stops the agent while it works, as in Claude Code.
+    if (key == LogicalKeyboardKey.escape && e is KeyDownEvent && widget.bar == null && vm.busy) {
+      vm.interrupt();
+      return .handled;
+    }
     // Up and down walk what you sent before, from an empty box or while walking.
     final history = vm.history;
     if (key == LogicalKeyboardKey.arrowUp &&
