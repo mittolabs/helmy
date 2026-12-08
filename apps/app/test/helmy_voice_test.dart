@@ -118,7 +118,7 @@ void main() {
             listenable: vm,
             // Every row built, not only those that fit the test's window.
             builder: (context, _) => SingleChildScrollView(
-              child: Column(children: [for (final r in buildRows(vm)) r.child]),
+              child: Column(children: [for (final r in buildRows(vm, stepsOpen: true)) r.child]),
             ),
           ),
         ),

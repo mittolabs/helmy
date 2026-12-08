@@ -333,6 +333,15 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
 
   // Side chats: a question asked beside the session without adding to it.
 
+  /// The finished answers whose folded work the person turned from how it
+  /// starts (closed, or open with the steps-open setting), by where it starts.
+  final Set<int> openWork = {};
+
+  void toggleWork(int start) {
+    if (!openWork.remove(start)) openWork.add(start);
+    notifyListeners();
+  }
+
   /// Where a side chat's own part begins (its first note); 0 for a session.
   int get firstShown {
     if (session?.sideOf == null) return 0;
