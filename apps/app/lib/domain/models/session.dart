@@ -52,6 +52,10 @@ class const Session({
   /// chose; null takes the project's setting.
   final bool? newCopy,
 
+  /// Folders beyond [cwd] its agents may work in: the other repositories
+  /// its work spans.
+  final List<String> moreFolders = const [],
+
   /// The GitHub issues its messages took up (`#123`): number, title, link.
   final List<({int number, String title, String url})> issues = const [],
 
@@ -173,6 +177,7 @@ class const Session({
     String? branch,
     bool? newCopy,
     List<({int number, String title, String url})>? issues,
+    List<String>? moreFolders,
     bool? watchChecks,
     String? chatId,
     Map<String, Object?>? panel,
@@ -232,6 +237,7 @@ class const Session({
     branch: branch ?? this.branch,
     newCopy: newCopy ?? this.newCopy,
     issues: issues ?? this.issues,
+    moreFolders: moreFolders ?? this.moreFolders,
     watchChecks: watchChecks ?? this.watchChecks,
     sideOf: sideOf,
     chatId: chatId ?? this.chatId,
@@ -283,6 +289,7 @@ class const Session({
     'repo': ?repo,
     'branch': ?branch,
     'newCopy': ?newCopy,
+    if (moreFolders.isNotEmpty) 'moreFolders': moreFolders,
     if (issues.isNotEmpty)
       'issues': [
         for (final i in issues) {'number': i.number, 'title': i.title, 'url': i.url},
@@ -340,6 +347,7 @@ class const Session({
       repo: json['repo'] as String?,
       branch: json['branch'] as String?,
       newCopy: json['newCopy'] as bool?,
+      moreFolders: [for (final f in (json['moreFolders'] as List? ?? const [])) '$f'],
       issues: [
         for (final i in (json['issues'] as List? ?? const []).whereType<Map>())
           if (i['number'] is int)

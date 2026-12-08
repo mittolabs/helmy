@@ -353,6 +353,7 @@ class ClaudeEngine implements AgentEngine {
       binary: binary,
       environment: {...await _locator.environment(), 'CLAUDE_CONFIG_DIR': ?configDir},
       cwd: launch.cwd,
+      addDirs: launch.moreFolders,
       permissionMode: mode(launch.level),
       resume: launch.resumeId,
       // Whichever account answers, it answers as Helmy.
