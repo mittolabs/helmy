@@ -1,6 +1,6 @@
-/// Helmy speaks for itself: what a connection reports reaches a conversation
-/// only in Helmy's words. These put their errors, tool names and phrases into
-/// those words. (Answers are the model speaking as Helmy, and are left alone.)
+/// How a connection's reports read in a conversation: errors said plainly
+/// (the original a press away), tool names and stop notes in plain words. The
+/// connections still show as themselves (decision 0017); this is only wording.
 library;
 
 import 'problem.dart';
@@ -79,9 +79,3 @@ String stepResult(String result) {
   }
   return result;
 }
-
-/// Text Helmy shows that came from a connection (a command's description, a
-/// notice), with the products behind it named as Helmy.
-String withoutNames(String text) => text
-    .replaceAll(RegExp(r'\bClaude Code\b|\bClaude\b|\bCodex\b|\bChatGPT\b'), 'Helmy')
-    .replaceAll(RegExp(r'\b(Anthropic|OpenAI)\b'), 'Mittolabs');

@@ -4,7 +4,6 @@ import '../../core/markdown_typing.dart';
 import 'dart:async';
 import 'dart:io';
 
-import '../../../domain/helmy_voice.dart';
 import '../../../domain/problem.dart' show clockAt;
 
 import 'package:ashlar_icons/ashlar_icons.dart';
@@ -230,7 +229,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final all = await vm.commands();
       next = [
         for (final c in all.where((c) => c.name.startsWith(typed)))
-          (label: '/${c.name}', detail: withoutNames(c.description), insert: '/${c.name} '),
+          (label: '/${c.name}', detail: c.description, insert: '/${c.name} '),
       ];
     } else if (mention != null) {
       final typed = mention.group(1)!;
