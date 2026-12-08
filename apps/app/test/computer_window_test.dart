@@ -21,7 +21,7 @@ import 'support/storage.dart';
 
 /// Another computer, opened in this window: its chats, over its pairing.
 void main() {
-  testWidgets("a paired computer's chats show in this window", (tester) async {
+  testWidgets("a paired computer's chats show here, and its ports open here", (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -71,6 +71,24 @@ void main() {
     // Connected: its list behind the menu, as on a phone.
     await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
     await tester.pump();
+    // A port there, opened here: a forward starts, and says where it is.
+    // (What crosses it is remote_test's; flutter_test fakes HTTP here.)
+    await tester.enterText(find.bySemanticsLabel('Port on PC'), '5173');
+    await tester.tap(find.text('Open here'));
+    for (
+      var i = 0;
+      i < 40 && find.textContaining(':5173 is at localhost:').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    expect(find.textContaining(':5173 is at localhost:'), findsOneWidget);
+    await tester.enterText(find.bySemanticsLabel('Port on PC'), '99999');
+    await tester.tap(find.text('Open here'));
+    await tester.pump();
+    expect(find.text('A port is a number, like 3000.'), findsOneWidget);
+
     await tester.tap(find.bySemanticsLabel('Chats'));
     for (var i = 0; i < 60 && find.text('Windows build').evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
