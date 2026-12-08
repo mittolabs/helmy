@@ -97,10 +97,21 @@ class _Tray extends StatelessWidget {
                 child: _AgentsChip(vm: vm, words: words),
               ),
             Tooltip(
-              message: vm.away
-                  ? "Away: I decide what I'd ask you, and keep what I still must ask "
-                        'for when you are back. Press when you are back.'
-                  : "Going away? I'll decide what I'd ask you and keep working.",
+              // Only Helmy decides can decide for the person; the other modes
+              // hold what they would ask until the person is back.
+              message: switch ((vm.away, vm.approvals)) {
+                (true, ApprovalMode.helmy) =>
+                  "Away: I decide what I'd ask you, and keep what I still must ask "
+                      'for when you are back. Press when you are back.',
+                (true, _) =>
+                  'Away: what would ask you is kept for when you are back, and the work '
+                      'goes on without it. Press when you are back.',
+                (false, ApprovalMode.helmy) =>
+                  "Going away? I'll decide what I'd ask you and keep working.",
+                (false, _) =>
+                  'Going away? What would ask you is kept for when you are back, and the '
+                      'work goes on.',
+              },
               child: _TrayButton(
                 icon: AshlarIconsRoundedStroke.moon,
                 label: 'Away',
