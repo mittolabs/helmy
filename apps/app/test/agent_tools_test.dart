@@ -49,7 +49,8 @@ void main() {
     repo.dispose();
     await Future<void>.delayed(const Duration(milliseconds: 50));
     await storage.flush();
-    await root.delete(recursive: true);
+    // Retried: a report still being saved can land as the folder goes.
+    await deleteFolder(root);
   });
 
   Future<void> until(bool Function() done) async {
