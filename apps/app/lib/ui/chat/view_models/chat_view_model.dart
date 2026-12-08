@@ -1620,6 +1620,7 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
   /// Keeps what is in the message box now (the thread is being left).
   Future<void> saveDraft() async {
     _draftTimer?.cancel();
+    _routeTimer?.cancel();
     final text = _draft;
     final s = session;
     if (text == null || s == null || text == (s.draft ?? '')) return;
