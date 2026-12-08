@@ -57,6 +57,12 @@ class _SideChatPanelState extends State<SideChatPanel> {
       widget.tab.ask = null;
       unawaited(side.ready.then((_) => side.send.execute(ask)));
     }
+    // Words chosen in the chat, quoted with what the person asks next.
+    final quote = widget.tab.quote;
+    if (quote != null) {
+      widget.tab.quote = null;
+      unawaited(side.ready.then((_) => side.comment(quote)));
+    }
   }
 
   @override

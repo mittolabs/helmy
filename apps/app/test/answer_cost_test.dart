@@ -35,11 +35,8 @@ void main() {
 
   test('the hover says only what was measured or reported', () {
     final full = TurnSummary(ok: true, costUsd: .4213, durationMs: 65000)..windowShare = .03;
-    expect(answerCost(full), [
-      'Took 1m 5s',
-      r'At API prices: $0.421',
-      'Used 3% of the 5-hour window',
-    ]);
+    // How long it took is on the row itself, not repeated here.
+    expect(answerCost(full), [r'At API prices: $0.421', 'Used 3% of the 5-hour window']);
     expect(answerCost(TurnSummary(ok: true)), isEmpty, reason: 'nothing measured, nothing said');
   });
 
