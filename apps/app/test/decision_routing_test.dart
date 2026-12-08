@@ -209,6 +209,42 @@ void main() {
     expect(said, isNot(contains('First')));
   });
 
+  test(
+    'words read while the person paused are routed once: the send waits on nothing more',
+    () async {
+      final engine = _Engine(
+        const EngineInfo(id: 'first', name: 'First', capabilities: {Capability.tools}),
+        'Done',
+      );
+      final decider = _Decider();
+      final (repo, session) = await make([engine], decider);
+      addTearDown(repo.dispose);
+
+      repo.prepare(session.id, 'change the code ');
+      await pumpEventQueue();
+      // Read ahead only with the model already in memory.
+      expect(decider.asked, hasLength(1));
+      expect(decider.asked.single.onlyIfLoaded, isTrue);
+      // Paused again on the same words: not read twice.
+      repo.prepare(session.id, 'change the code');
+      await repo.send(session, 'change the code');
+      await pumpEventQueue();
+      expect(decider.asked, hasLength(1));
+      expect(engine.sent, hasLength(1));
+
+      // Sent something else than was read: read again, as ever.
+      repo.prepare(session.id, 'change the');
+      await pumpEventQueue();
+      await repo.send(session, 'change the tests');
+      await pumpEventQueue();
+      expect(decider.asked, hasLength(3));
+      // A command is never read ahead.
+      repo.prepare(session.id, '/compact');
+      await pumpEventQueue();
+      expect(decider.asked, hasLength(3));
+    },
+  );
+
   test('failures that are not limits are said as they are, never as being out of room', () async {
     final meter = UsageMeter();
     final first = _Engine(

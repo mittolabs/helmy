@@ -157,6 +157,10 @@ abstract class ConversationRepository extends ChangeNotifier {
   /// and no connection is handed it again.
   Future<void> clear(String sessionId) async {}
 
+  /// The person paused while writing [text] in [sessionId]: routing may read
+  /// it now, so sending it does not wait on that. Sends nothing.
+  void prepare(String sessionId, String text) {}
+
   /// Applies a new permission level to whatever runs this session.
   Future<void> setLevel(String sessionId, PermissionLevel level);
 
