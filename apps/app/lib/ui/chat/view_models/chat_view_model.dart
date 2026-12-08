@@ -497,6 +497,11 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
 
   // The chat held to a connection and model of your choosing, or Auto.
 
+  /// The last answer that says where it went: what Auto chose most recently,
+  /// with why. Null before any.
+  TurnSummary? get lastRoute =>
+      _c.items.whereType<TurnSummary>().where((t) => t.engineId != null).lastOrNull;
+
   /// The connection and model this chat is held to; null on Auto, where
   /// Helmy routes each message.
   EnginePin? get pin => session?.pin;

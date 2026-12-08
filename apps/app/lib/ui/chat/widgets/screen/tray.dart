@@ -323,8 +323,10 @@ class _ModelPicker extends StatelessWidget {
         final model = pin?.model == null
             ? null
             : connection?.models.where((m) => m.id == pin!.model).firstOrNull;
+        // On Auto, what it chose last, so the choice is never hidden.
+        final auto = autoRoute(vm.lastRoute, vm.connectionName);
         final label = pin == null
-            ? 'Auto'
+            ? auto.label
             : [
                 vm.connectionName(pin.engineId) ?? pin.engineId,
                 if (pin.model case final id?) model?.name ?? modelLabel(id),
@@ -467,9 +469,7 @@ class _ModelPicker extends StatelessWidget {
             ],
           ],
           builder: (context, menu) => Tooltip(
-            message: pin == null
-                ? 'Helmy picks the connection and model for each message'
-                : 'This chat is held to this connection and model',
+            message: pin != null ? 'This chat is held to this connection and model' : auto.tooltip,
             child: Pressable(
               onPressed: menu.open,
               semanticLabel: 'Connection and model: $label',

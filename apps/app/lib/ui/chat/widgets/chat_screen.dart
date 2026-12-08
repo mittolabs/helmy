@@ -24,6 +24,7 @@ import '../../../utils/project_files.dart';
 import '../../../utils/starters.dart';
 import '../../../data/services/engines/attachments.dart';
 import '../../../domain/models/chat_item.dart';
+import 'screen/auto_route.dart';
 import '../../../domain/models/engine.dart';
 import '../../../domain/models/session.dart';
 import '../../../utils/format.dart';
