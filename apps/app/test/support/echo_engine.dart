@@ -22,6 +22,11 @@ class EchoEngine implements AgentEngine {
   var steerable = false;
   final steered = <String>[];
 
+  /// A message taken mid-turn arrives only after the turn ends, and begins a
+  /// turn of its own, unasked: what Claude Code does when the agent was
+  /// already writing its last answer.
+  var steerArrivesLate = false;
+
   /// Each answer comes this much later: a turn long enough to steer into.
   Duration answerAfter = Duration.zero;
 
@@ -97,6 +102,29 @@ class _EchoRun implements EngineRun {
         ..add(AssistantText('a${engine.sent.length}', reply))
         ..add(TurnSummary(ok: !failed, error: failed ? 'it broke' : null));
       _changes.add(true);
+      if (_late.isNotEmpty) _takeLate();
+    });
+  }
+
+  /// Steered messages still to arrive, when [EchoEngine.steerArrivesLate].
+  final _late = <String>[];
+
+  void _takeLate() {
+    _late.clear();
+    scheduleMicrotask(() {
+      if (_changes.isClosed) return;
+      status
+        ..startedByItself = true
+        ..context = ContextUse(used: engine.contextUsed, window: 1000000);
+      _changes.add(false);
+      Future<void>.delayed(engine.answerAfter, () {
+        if (_changes.isClosed) return;
+        items
+          ..add(AssistantText('late${engine.steered.length}', 'Finished.'))
+          ..add(TurnSummary(ok: true));
+        _changes.add(true);
+        if (_late.isNotEmpty) _takeLate();
+      });
     });
   }
 
@@ -113,6 +141,7 @@ class _EchoRun implements EngineRun {
   Future<bool> steer(String text, {List<String> attachments = const []}) async {
     if (!engine.steerable) return false;
     engine.steered.add(text);
+    if (engine.steerArrivesLate) _late.add(text);
     return true;
   }
 

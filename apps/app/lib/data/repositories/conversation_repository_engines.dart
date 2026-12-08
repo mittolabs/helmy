@@ -340,6 +340,7 @@ class ConversationRepositoryEngines extends ConversationRepository {
     if (from == null) {
       _parts.remove(session.id);
       _goalTurns.remove(session.id);
+      _wrappedUp.remove(session.id);
     }
     // Written while the agent works: it waits, and goes when the turn ends.
     if (c.busy) {
@@ -1021,15 +1022,20 @@ class ConversationRepositoryEngines extends ConversationRepository {
     c.thinking = run.status.thinking;
     c.context = run.status.context ?? c.context;
     c.tokens = run.status.tokens;
-    // Grown long mid-turn: the agent is asked, once, to end the part where it is.
+    // Grown long mid-turn: the agent is asked, once for each message of the
+    // person's, to end the part where it is. Never in a turn it began itself:
+    // a note it took too late begins one, and asking again there loops.
     final working = _turns[sessionId];
     if (!ended &&
         c.busy &&
         working != null &&
+        !working.unasked &&
         !working.wrappingUp &&
+        !_wrappedUp.contains(sessionId) &&
         working.text != '/compact' &&
         (c.context?.used ?? 0) >= wrapUpAt) {
       working.wrappingUp = true;
+      _wrappedUp.add(sessionId);
       unawaited(_wrapUp(sessionId));
     }
     _judgeApprovals(sessionId, run);
@@ -1236,6 +1242,10 @@ class ConversationRepositoryEngines extends ConversationRepository {
       'not finished, finish the step you are on, then end this part with your HELMY_NEXT note, '
       'so the next part starts fresh from it. If it is finished, just answer.';
   static const wrapUpFrom = 'Helmy, keeping the conversation short';
+
+  /// Sessions whose agent was asked to end its part since the person last
+  /// wrote: asked again only after they write.
+  final _wrappedUp = <String>{};
 
   /// Asks the agent working in [sessionId], mid-turn, to end its part: only
   /// where the connection takes a message mid-turn. Never queued for later.
