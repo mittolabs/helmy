@@ -102,6 +102,7 @@ class _AnswerActionsState extends State<_AnswerActions> {
           'Answered by $name${model == null ? '' : ', $model'}',
           if (by.effort case final e?) 'Effort: $e',
           if (by.why case final why?) 'Why: $why',
+          ...answerCost(by),
         ].join('\n'),
         child: Row(
           mainAxisSize: .min,
@@ -118,6 +119,16 @@ class _AnswerActionsState extends State<_AnswerActions> {
     );
   }
 }
+
+/// What an answer took and cost, as measured or as its connection reported
+/// it; a figure nobody measured is left out, never guessed.
+List<String> answerCost(TurnSummary by) => [
+  if (by.durationMs case final ms?) 'Took ${tookLabel(Duration(milliseconds: ms))}',
+  if (by.costUsd case final usd? when usd > 0)
+    'At API prices: \$${usd.toStringAsFixed(usd < 1 ? 3 : 2)}',
+  if (by.windowShare case final share?)
+    'Used ${share < .005 ? 'under 1%' : '${(share * 100).round()}%'} of the 5-hour window',
+];
 
 /// "4s", "1m 5s", "1h 2m": how long, as a person says it.
 String tookLabel(Duration d) {

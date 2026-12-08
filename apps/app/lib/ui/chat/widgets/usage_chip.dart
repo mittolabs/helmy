@@ -186,6 +186,8 @@ class _Card extends StatelessWidget {
     }
     final parts = [
       if (readAt != null && now.difference(readAt) > _fresh) 'As of ${ago(readAt, now: now)} ago',
+      // Where use would be by now if spread evenly over the window.
+      if (w.pace case final pace?) 'even pace ${(pace * 100).round()}%',
       if (w.resetsAt case final r?) 'resets ${_when(r, now)}',
     ];
     final s = parts.join(' · ');

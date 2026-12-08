@@ -2,7 +2,7 @@ import 'models/engine.dart';
 
 /// One window of a plan as the top bar shows it: how much is used, or null
 /// when that is not known now (never read, or reset since it was).
-typedef WindowNow = ({String name, double? used, DateTime? resetsAt});
+typedef WindowNow = ({String name, double? used, DateTime? resetsAt, double? pace});
 
 /// One plan Helmy can send messages to, with its windows as they stand.
 typedef PlanNow = ({
@@ -51,7 +51,12 @@ class UsageSummary {
           : u.windows;
       final windows = <WindowNow>[
         for (final w in read)
-          (name: w.name, used: open(w.resetsAt) ? w.used : null, resetsAt: w.resetsAt),
+          (
+            name: w.name,
+            used: open(w.resetsAt) ? w.used : null,
+            resetsAt: w.resetsAt,
+            pace: open(w.resetsAt) ? w.paceAt(at) : null,
+          ),
       ];
       final known = [for (final w in windows) ?w.used];
       plans.add((
@@ -69,6 +74,20 @@ class UsageSummary {
     }
     return UsageSummary._(plans, roomiest);
   }
+}
+
+/// What an answer used of the 5-hour window, from the reading [before] it
+/// and the one [after]: null unless a newer reading came in the same window
+/// (no reading, a reset between them, or no 5-hour window at all).
+double? windowShare(Usage? before, Usage? after) {
+  if (before == null || after == null) return null;
+  final b = before.reportedAt, a = after.reportedAt;
+  if (b == null || a == null || !a.isAfter(b)) return null;
+  UsageWindow? five(Usage u) => u.windows.where((w) => windowName(w.name) == '5 hours').firstOrNull;
+  final w0 = five(before), w1 = five(after);
+  if (w0 == null || w1 == null || w0.resetsAt != w1.resetsAt) return null;
+  final d = w1.used - w0.used;
+  return d < 0 ? null : d;
 }
 
 /// A window's name as people say it: "5 hours", "This week".
