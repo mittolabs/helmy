@@ -97,7 +97,11 @@ void main() {
     await sessions.save(chosen.copyWith(newCopy: true));
     conversations.of(chosen.id).loaded = true;
     await conversations.send(sessions.byId(chosen.id)!, 'Try a new layout');
-    expect(sessions.byId(chosen.id)!.ownCopy, isTrue, reason: 'a worktree, though the project is off');
+    expect(
+      sessions.byId(chosen.id)!.ownCopy,
+      isTrue,
+      reason: 'a worktree, though the project is off',
+    );
     own = true;
     final local = (await sessions.create(cwd: repo) as Ok).value as Session;
     await sessions.save(local.copyWith(newCopy: false));
