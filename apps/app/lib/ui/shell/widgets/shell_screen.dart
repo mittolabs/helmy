@@ -21,6 +21,7 @@ import '../../../domain/models/chat.dart';
 import '../../../domain/models/session.dart';
 import '../../../utils/format.dart';
 import '../../../domain/models/settings.dart';
+import '../../../data/repositories/settings_repository.dart';
 import '../../core/ashlar/button.dart';
 import '../../core/ashlar/context_menu.dart';
 import '../../core/ashlar/dropdown_menu.dart';
@@ -765,6 +766,15 @@ class _NavRow extends StatelessWidget {
 
 /// A chat's row: where it works and when, its title, and what it waits on
 /// or how its latest thread last answered.
+/// The settings a chat row reads: the defaults where there are none (a test).
+AppSettings _shownIn(BuildContext context) {
+  try {
+    return context.watch<SettingsRepository>().settings;
+  } on ProviderNotFoundException {
+    return const AppSettings();
+  }
+}
+
 class _ChatRow extends StatefulWidget {
   const new({
     required this.title,
@@ -812,6 +822,8 @@ class _ChatRowState extends State<_ChatRow> {
     final s = widget.threads.first;
     final muted = t.text.xs.copyWith(color: c.mutedForeground);
     final line = widget.line;
+    // What the person chose each row to show (Settings, Appearance).
+    final shows = _shownIn(context);
     final places = {for (final x in widget.threads) projectName(x.ownCopy ? x.repo! : x.cwd)};
     final count = widget.threads.where((x) => x.sideOf == null).length;
     final title = widget.title;
@@ -893,18 +905,19 @@ class _ChatRowState extends State<_ChatRow> {
                         child: const AshlarIcon(AshlarIconsRoundedStroke.x, size: 13),
                       ),
                     ),
-                  ] else
+                  ] else if (shows.rowTime)
                     Text(ago(s.updatedAt), style: muted),
                 ],
               ),
               // What it waits on or does, or how it answered; and its changes.
-              if (line.text.isNotEmpty || line.added + line.removed > 0 || s.branch != null)
+              if ((shows.rowLine && (line.text.isNotEmpty || s.branch != null)) ||
+                  (shows.rowChanges && line.added + line.removed > 0))
                 Row(
                   spacing: 8,
                   children: [
                     Expanded(
                       child: Text(
-                        line.text.isNotEmpty ? line.text : (s.branch ?? ''),
+                        !shows.rowLine ? '' : (line.text.isNotEmpty ? line.text : (s.branch ?? '')),
                         maxLines: 1,
                         overflow: .ellipsis,
                         style: muted.copyWith(
@@ -912,7 +925,7 @@ class _ChatRowState extends State<_ChatRow> {
                         ),
                       ),
                     ),
-                    if (line.added + line.removed > 0)
+                    if (shows.rowChanges && line.added + line.removed > 0)
                       Text.rich(
                         TextSpan(
                           children: [

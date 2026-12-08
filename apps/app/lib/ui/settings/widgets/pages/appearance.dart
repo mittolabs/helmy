@@ -226,6 +226,33 @@ class _Appearance extends StatelessWidget {
           ),
         ),
         _Row(
+          title: 'Chat list: time',
+          description: 'When each chat last changed, beside its title.',
+          control: Switch(
+            value: s.rowTime,
+            semanticLabel: 'Chat list: time',
+            onChanged: (v) => vm.update(s.copyWith(rowTime: v)),
+          ),
+        ),
+        _Row(
+          title: 'Chat list: status line',
+          description: 'What each chat waits on or did, under its title.',
+          control: Switch(
+            value: s.rowLine,
+            semanticLabel: 'Chat list: status line',
+            onChanged: (v) => vm.update(s.copyWith(rowLine: v)),
+          ),
+        ),
+        _Row(
+          title: 'Chat list: changes',
+          description: 'The lines each chat changed, as +12 −3.',
+          control: Switch(
+            value: s.rowChanges,
+            semanticLabel: 'Chat list: changes',
+            onChanged: (v) => vm.update(s.copyWith(rowChanges: v)),
+          ),
+        ),
+        _Row(
           title: 'Time format',
           description: 'How clock times read: when a message came, a snooze ends, a task runs.',
           control: SizedBox(
