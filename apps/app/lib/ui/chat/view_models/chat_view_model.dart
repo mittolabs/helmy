@@ -255,6 +255,27 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
   /// checkout is on. Null outside git.
   String? branch;
 
+  /// Before the first message, in a repository: where the chat will work
+  /// can still be chosen, the folder itself or a new worktree.
+  bool get choosesCopy {
+    final s = session;
+    return s != null && inRepo && !s.ownCopy && !items.any((i) => i is UserMessage);
+  }
+
+  /// Whether the first message makes a worktree: as chosen, else as the
+  /// project is set.
+  bool get willCopy {
+    final s = session;
+    return s != null && (s.newCopy ?? _conversations.ownCopiesIn(s.cwd));
+  }
+
+  Future<void> setNewCopy(bool on) async {
+    final s = session;
+    if (s == null) return;
+    await _sessions.save(s.copyWith(newCopy: on));
+    notifyListeners();
+  }
+
   /// Looks again at [branch]: when the folder changes, and after each turn
   /// (the agent may have moved to another).
   Future<void> _findBranch() async {

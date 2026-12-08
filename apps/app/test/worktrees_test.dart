@@ -91,6 +91,19 @@ void main() {
     await conversations.send(sessions.byId(t.id)!, 'Something else');
     expect(sessions.byId(t.id)!.ownCopy, isFalse);
     expect(sessions.byId(t.id)!.cwd, repo);
+
+    // Chosen in the chat before its first message, either way, over the project.
+    final chosen = (await sessions.create(cwd: repo) as Ok).value as Session;
+    await sessions.save(chosen.copyWith(newCopy: true));
+    conversations.of(chosen.id).loaded = true;
+    await conversations.send(sessions.byId(chosen.id)!, 'Try a new layout');
+    expect(sessions.byId(chosen.id)!.ownCopy, isTrue, reason: 'a worktree, though the project is off');
+    own = true;
+    final local = (await sessions.create(cwd: repo) as Ok).value as Session;
+    await sessions.save(local.copyWith(newCopy: false));
+    conversations.of(local.id).loaded = true;
+    await conversations.send(sessions.byId(local.id)!, 'A quick fix');
+    expect(sessions.byId(local.id)!.cwd, repo, reason: 'the folder, though the project is on');
     conversations.dispose();
     await storage.flush();
   });

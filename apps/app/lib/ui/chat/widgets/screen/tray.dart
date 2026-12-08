@@ -39,7 +39,25 @@ class _Tray extends StatelessWidget {
                 ),
               ),
             ),
-            if (vm.branch case final branch?)
+            // Before the first message: the folder itself, or a new worktree.
+            if (vm.choosesCopy)
+              Flexible(
+                child: Tooltip(
+                  message: vm.willCopy
+                      ? 'The first message makes a worktree on a new branch, so other chats in '
+                            'this repository are not disturbed. Press to work in the folder instead.'
+                      : 'Works in the folder itself${vm.branch == null ? '' : ', on ${vm.branch}'}. '
+                            'Press to work in a new worktree instead.',
+                  child: _TrayButton(
+                    icon: AshlarIconsRoundedStroke.gitBranch,
+                    label: vm.willCopy ? 'New worktree' : (vm.branch ?? 'Local'),
+                    words: words,
+                    shrinks: true,
+                    onPressed: () => vm.setNewCopy(!vm.willCopy),
+                  ),
+                ),
+              )
+            else if (vm.branch case final branch?)
               Flexible(
                 child: Tooltip(
                   message: session.ownCopy

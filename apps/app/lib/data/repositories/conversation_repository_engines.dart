@@ -371,7 +371,7 @@ class ConversationRepositoryEngines extends ConversationRepository {
     String? copied;
     if (c.items.whereType<UserMessage>().isEmpty && !session.ownCopy && _worktrees != null) {
       final repo = await _worktrees.repoOf(session.cwd);
-      if (repo != null && _ownCopies(repo)) {
+      if (repo != null && (session.newCopy ?? _ownCopies(repo))) {
         final made = await _worktrees.create(repo, text);
         if (made.path != null) {
           session = session.copyWith(cwd: made.path, repo: repo, branch: made.branch);
@@ -1801,6 +1801,9 @@ class ConversationRepositoryEngines extends ConversationRepository {
       if (_enabled(e.info.id) && await e.unavailableReason() == null)
         (id: e.info.id, name: e.info.name, models: await e.models()),
   ];
+
+  @override
+  bool ownCopiesIn(String repo) => _ownCopies(repo);
 
   /// `/clear`: a fresh session in the same chat.
   static const clearCommand = SlashCommand(
