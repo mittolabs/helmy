@@ -51,6 +51,8 @@ class TurnLog {
     required int from,
     required int to,
     String? why,
+    Duration? routed,
+    Duration? first,
   }) => _write('turn', {
     'chat': chat,
     'thread': thread,
@@ -59,6 +61,9 @@ class TurnLog {
     'why': why,
     'tokens': tokens?.toJson(),
     'ms': took.inMilliseconds,
+    // From send to the route decided, and to the first word or step.
+    'routeMs': routed?.inMilliseconds,
+    'firstMs': first?.inMilliseconds,
     'items': [from, to],
   });
 

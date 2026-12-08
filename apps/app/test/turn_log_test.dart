@@ -31,6 +31,8 @@ void main() {
       moved: false,
       tokens: const TurnTokens(fresh: 900, cacheRead: 12000, output: 300),
       took: const Duration(seconds: 3),
+      routed: const Duration(milliseconds: 1800),
+      first: const Duration(milliseconds: 2600),
       from: 4,
       to: 9,
     );
@@ -39,6 +41,8 @@ void main() {
     expect(lines.map((l) => l['kind']), ['turn', 'correction']);
     expect((lines.first['tokens'] as Map)['cacheWrite'], isNull, reason: 'not reported: unknown');
     expect(lines.first['items'], [4, 9]);
+    // The waits before the answer started: routing, then the first word or step.
+    expect((lines.first['routeMs'], lines.first['firstMs']), (1800, 2600));
     expect(File('${root.path}/logs/turns-2026-11.jsonl').readAsLinesSync(), hasLength(2));
     expect(lines.first.toString(), isNot(contains('said')), reason: 'no words of the turn');
   });

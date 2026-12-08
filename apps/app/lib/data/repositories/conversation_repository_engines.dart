@@ -55,6 +55,11 @@ class _Turn {
   final Set<Capability> needs;
   final int start;
   final startedAt = DateTime.now();
+
+  /// When its route was decided, and when its first word or step came:
+  /// the waits before an answer starts, kept in the turn log.
+  DateTime? routedAt;
+  DateTime? firstAt;
   final Set<String> tried = {};
   String? engineId;
 
@@ -467,6 +472,7 @@ class ConversationRepositoryEngines extends ConversationRepository {
   Future<void> _dispatch(String sessionId, _Turn turn) async {
     final c = of(sessionId);
     if (!turn.decided) await _decide(turn);
+    turn.routedAt ??= DateTime.now();
     while (true) {
       final session = _sessions.byId(sessionId);
       if (session == null) return;
@@ -1003,6 +1009,13 @@ class ConversationRepositoryEngines extends ConversationRepository {
 
   void _onChange(String sessionId, String engineId, EngineRun run, bool ended) {
     final c = of(sessionId);
+    if (_turns[sessionId] case final t? when t.firstAt == null) {
+      if (c.items
+          .skip(t.start)
+          .any((i) => i is ToolCall || (i is AssistantText && i.text.trim().isNotEmpty))) {
+        t.firstAt = DateTime.now();
+      }
+    }
     if (run.status.startedByItself) {
       run.status.startedByItself = false;
       // A turn the agent began itself, after background work ended: the
@@ -1175,6 +1188,8 @@ class ConversationRepositoryEngines extends ConversationRepository {
                 : null,
             tokens: run.status.tokens,
             took: DateTime.now().difference(turn.startedAt),
+            routed: turn.routedAt?.difference(turn.startedAt),
+            first: turn.firstAt?.difference(turn.startedAt),
             from: turn.start,
             to: c.items.length,
           ),
