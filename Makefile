@@ -5,7 +5,7 @@ DOCS := apps/docs
 JASPR ?= $(HOME)/.pub-cache/bin/jaspr
 DART ?= fvm dart
 
-.PHONY: help setup app run chrome remote relay relay-image test live analyze format design-check design-check-flutter sim-input site site-dev docs docs-dev web local local-down deploy
+.PHONY: help setup app run chrome remote relay relay-image test bench live analyze format design-check design-check-flutter sim-input site site-dev docs docs-dev web local local-down deploy
 
 help:
 	@echo "make setup     the commit hook and dependencies"
@@ -16,6 +16,7 @@ help:
 	@echo "make relay     Helmy Connect's relay on :8080, serving the phone page (build/connect)"
 	@echo "make test      unit tests (no real agents, no usage)"
 	@echo "make live      live tests against the real connections (costs usage)"
+	@echo "make bench     a 200-item chat measured in the real app (profile build); writes build/bench.json"
 	@echo "make analyze   static analysis"
 	@echo "make format    format the code (100 columns)"
 	@echo "make design-check [DESIGN=folder]  a design exported to React, compared pixel by pixel"
@@ -58,6 +59,9 @@ relay-image:
 test:
 	cd $(APP) && fvm flutter test
 	cd apps/relay && $(DART) test
+
+bench:
+	mkdir -p build && cd $(APP) && fvm flutter run -d macos --profile -t bench/chat_bench.dart --dart-define=OUT=$(CURDIR)/build/bench.json
 
 live:
 	cd $(APP) && fvm flutter test --tags live --run-skipped test/live_engines_test.dart
