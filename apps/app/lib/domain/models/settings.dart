@@ -404,7 +404,7 @@ class const AppSettings({
   final bool snapshotFlash = true,
 
   /// Chats at work when Helmy closed carry on when it opens again.
-  final bool carryOnAfterRestart = true,
+  final bool carryOnAfterRestart = false,
 
   /// A VS Code theme brought in, as `importedThemeToJson` writes it.
   final Map<String, Object?>? themeImport,
@@ -891,7 +891,7 @@ class const AppSettings({
     },
     agentDevices: json['agentDevices'] as bool? ?? true,
     themeImport: (json['themeImport'] as Map?)?.cast<String, Object?>(),
-    carryOnAfterRestart: json['carryOnAfterRestart'] as bool? ?? true,
+    carryOnAfterRestart: json['carryOnAfterRestart'] as bool? ?? false,
     snapshotSound: json['snapshotSound'] as String? ?? 'Pop',
     snapshotKey: json['snapshotKey'] as String? ?? '',
     snapshotFlash: json['snapshotFlash'] as bool? ?? true,

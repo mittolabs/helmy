@@ -139,6 +139,16 @@ abstract class ConversationRepository extends ChangeNotifier {
   /// on, which waits for them instead: for when they have gone away.
   void carryOn(String sessionId) {}
 
+  /// Starts the next part of long work from the note its last part ended
+  /// with, which the chat offered (decision 0017: offered, not sent).
+  Future<void> startNextPart(String sessionId) async {}
+
+  /// Offers, in the chat, to carry on work Helmy closed in the middle of.
+  Future<void> offerCarryOn(String sessionId) async {}
+
+  /// Carries on work Helmy closed in the middle of, as the person asked.
+  Future<void> carryOnAfterRestart(String sessionId) async {}
+
   /// Applies a new permission level to whatever runs this session.
   Future<void> setLevel(String sessionId, PermissionLevel level);
 

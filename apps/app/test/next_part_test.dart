@@ -12,6 +12,7 @@ import 'package:helmy/domain/identity.dart';
 import 'package:helmy/domain/models/chat_item.dart';
 import 'package:helmy/domain/models/session.dart';
 import 'package:helmy/domain/next_part.dart';
+import 'package:helmy/domain/problem.dart';
 import 'package:helmy/utils/result.dart';
 
 import 'support/echo_engine.dart';
@@ -83,6 +84,13 @@ void main() {
     Future<Session> chat() async =>
         (await sessions.create(cwd: root.path, title: 'Build it') as Ok).value as Session;
 
+    /// A chat whose person is away: unattended work goes on by itself.
+    Future<Session> away() async {
+      final s = await chat();
+      await sessions.save(s.copyWith(away: true));
+      return sessions.byId(s.id)!;
+    }
+
     Future<void> until(bool Function() done, {int tries = 1000}) async {
       for (var i = 0; i < tries && !done(); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -90,14 +98,14 @@ void main() {
       expect(done(), isTrue);
     }
 
-    test('a part ends with a note, and the next starts from it in a fresh context', () async {
+    test('away, a part ends with a note, and the next starts from it in a fresh context', () async {
       final engine = EchoEngine([
         'Backend built and tested.\n\nHELMY_NEXT: The backend is in apps/backend and its tests '
             'pass. Next: the explore screen, checked in the browser.',
         'Explore screen built. All done.',
       ]);
       repo = make(engine);
-      final s = await chat();
+      final s = await away();
       await repo.send(s, 'Build Spotly on our stack');
       await until(() => engine.sent.length == 2 && !repo.of(s.id).busy);
 
@@ -119,7 +127,7 @@ void main() {
     test('a failed part, or a message from the person, stops it going on by itself', () async {
       final engine = EchoEngine(['Half built.\nHELMY_NEXT: Next: the rest.'])..failNext = true;
       repo = make(engine);
-      final s = await chat();
+      final s = await away();
       await repo.send(s, 'Build it');
       await until(() => !repo.of(s.id).busy && engine.sent.length == 1);
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -129,7 +137,7 @@ void main() {
     test('after many parts in a row, it waits for the person', () async {
       final engine = EchoEngine(['A part.\nHELMY_NEXT: Next: another part.']);
       repo = make(engine);
-      final s = await chat();
+      final s = await away();
       await repo.send(s, 'Build it');
       await until(
         () => repo.of(s.id).items.whereType<Notice>().any((n) => n.text.contains('in a row')),
@@ -190,46 +198,40 @@ void main() {
       expect(engine.compacted, 0);
     });
 
-    test('a turn grown long is asked, once, to end its part', () async {
-      final engine = EchoEngine(['Done.'])
-        ..steerable = true
-        ..contextUsed = ConversationRepositoryEngines.wrapUpAt + 5000
-        ..answerAfter = const Duration(milliseconds: 100);
+    test('with the person here, the next part is offered, and starts when taken', () async {
+      final engine = EchoEngine([
+        'Backend built.\n\nHELMY_NEXT: The backend is in apps/backend. Next: the screens.',
+        'Screens built. All done.',
+      ]);
       repo = make(engine);
       final s = await chat();
-      await repo.send(s, 'Build the whole app');
-      await until(() => !repo.of(s.id).busy && engine.sent.length == 1);
-      expect(engine.steered, [ConversationRepositoryEngines.wrapUpNote], reason: 'once');
-      final note = repo.of(s.id).items.whereType<UserMessage>().last;
-      expect(note.from, ConversationRepositoryEngines.wrapUpFrom);
-      expect(Approvals.byThePerson(note), isFalse);
-    });
-
-    test('the note arriving after the turn does not ask again, and again', () async {
-      final engine = EchoEngine(['Done.'])
-        ..steerable = true
-        ..steerArrivesLate = true
-        ..contextUsed = ConversationRepositoryEngines.wrapUpAt + 5000
-        ..answerAfter = const Duration(milliseconds: 50);
-      repo = make(engine);
-      final s = await chat();
-      await repo.send(s, 'Is he doing the bare minimum?');
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-      expect(engine.steered.length, lessThanOrEqualTo(1), reason: 'never in a loop');
-      expect(repo.of(s.id).busy, isFalse);
-    });
-
-    test('a connection that takes nothing mid-turn is not asked, nor sent it later', () async {
-      final engine = EchoEngine(['Done.'])
-        ..contextUsed = ConversationRepositoryEngines.wrapUpAt + 5000
-        ..answerAfter = const Duration(milliseconds: 100);
-      repo = make(engine);
-      final s = await chat();
-      await repo.send(s, 'Build the whole app');
+      await repo.send(s, 'Build Spotly');
       await until(() => !repo.of(s.id).busy && engine.sent.length == 1);
       await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(engine.sent, ['Build the whole app']);
-      expect(repo.of(s.id).queue, isEmpty);
+      expect(engine.sent, ['Build Spotly'], reason: 'nothing sent by itself (0017)');
+      final offer = repo.of(s.id).items.whereType<Notice>().single;
+      expect(offer.fix, Fix.nextPart.link);
+      expect(offer.details, contains('apps/backend'));
+      expect(repo.of(s.id).items.whereType<AssistantText>().first.text, 'Backend built.');
+
+      await repo.startNextPart(s.id);
+      await until(() => !repo.of(s.id).busy && engine.sent.length == 2);
+      expect(engine.sent.last, contains('The backend is in apps/backend'));
+      expect(engine.launches.last.resumeId, isNull, reason: 'a fresh context');
+      expect(repo.of(s.id).items.whereType<Notice>().first.fix, isNull, reason: 'taken');
+    });
+
+    test('a turn grown long is offered compacting, once, and nothing is sent into it', () async {
+      final engine = EchoEngine(['Done.'])
+        ..steerable = true
+        ..contextUsed = ConversationRepositoryEngines.wrapUpAt + 5000;
+      repo = make(engine);
+      final s = await chat();
+      await repo.send(s, 'Build the whole app');
+      await until(() => !repo.of(s.id).busy && engine.sent.length == 1);
+      expect(engine.steered, isEmpty);
+      expect(repo.of(s.id).items.whereType<Notice>().single.fix, Fix.compact.link);
+      expect(repo.of(s.id).items.whereType<UserMessage>(), hasLength(1));
     });
   });
 }

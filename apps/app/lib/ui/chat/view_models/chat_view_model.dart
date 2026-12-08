@@ -593,6 +593,10 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
   /// A connection's name, for the picker and the label on an answer.
   String? connectionName(String engineId) => _conversations.connectionName(engineId);
 
+  /// The offers a chat makes, accepted (decision 0017).
+  Future<void> startNextPart() => _conversations.startNextPart(sessionId);
+  Future<void> carryOnAfterRestart() => _conversations.carryOnAfterRestart(sessionId);
+
   Future<Result<void>> compact() async {
     final s = session;
     if (s == null) return .error(Exception('No thread'));

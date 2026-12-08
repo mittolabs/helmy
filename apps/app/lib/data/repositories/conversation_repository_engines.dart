@@ -66,9 +66,6 @@ class _Turn {
   /// Begun by the agent itself, not by a message: it is never sent elsewhere.
   bool unasked = false;
 
-  /// The agent was asked to end its part: once a turn.
-  bool wrappingUp = false;
-
   /// Started again on a fresh session after its connection's was gone: once.
   bool freshSession = false;
 
@@ -1030,22 +1027,6 @@ class ConversationRepositoryEngines extends ConversationRepository {
     c.thinking = run.status.thinking;
     c.context = run.status.context ?? c.context;
     c.tokens = run.status.tokens;
-    // Grown long mid-turn: the agent is asked, once for each message of the
-    // person's, to end the part where it is. Never in a turn it began itself:
-    // a note it took too late begins one, and asking again there loops.
-    final working = _turns[sessionId];
-    if (!ended &&
-        c.busy &&
-        working != null &&
-        !working.unasked &&
-        !working.wrappingUp &&
-        !_wrappedUp.contains(sessionId) &&
-        working.text != '/compact' &&
-        (c.context?.used ?? 0) >= wrapUpAt) {
-      working.wrappingUp = true;
-      _wrappedUp.add(sessionId);
-      unawaited(_wrapUp(sessionId));
-    }
     _judgeApprovals(sessionId, run);
     _meter.report(engineId, run.status.usage);
     final turn = _turns[sessionId];
@@ -1210,8 +1191,36 @@ class ConversationRepositoryEngines extends ConversationRepository {
         return;
       }
       if (next != null) {
-        _startNextPart(sessionId, saved, next);
-        return;
+        // Unattended work the person asked for (Away, or a standing goal)
+        // goes on by itself; otherwise the next part is offered (0017).
+        if (saved.away || (saved.goal != null && !saved.goalPaused)) {
+          _startNextPart(sessionId, saved, next);
+          return;
+        }
+        _offer(
+          c,
+          Notice(
+            'Part done. The next part can start fresh from where this one left off, which '
+            'keeps long work quick.',
+            fix: Fix.nextPart.link,
+            details: next,
+          ),
+        );
+      } else if (turn != null &&
+          !turn.unasked &&
+          turn.text != '/compact' &&
+          (c.context?.used ?? 0) >= wrapUpAt &&
+          _wrappedUp.add(sessionId)) {
+        // Grown long: compacting is offered, once for each message of the
+        // person's, never sent into the turn (0017).
+        _offer(
+          c,
+          Notice(
+            'This chat is long, and every step reads all of it again. Compacting it into a '
+            'summary keeps the next steps quick and cheaper.',
+            fix: Fix.compact.link,
+          ),
+        );
       }
       if (turn != null && !turn.unasked && _goalGoesOn(sessionId, saved, turn)) return;
       _sessions.save(saved);
@@ -1246,30 +1255,57 @@ class ConversationRepositoryEngines extends ConversationRepository {
   /// costs nothing more than the answer it was writing.
   static const wrapUpAt = 120000;
 
-  /// What asking the agent to end its part says, and who it is from.
-  static const wrapUpNote =
-      'The conversation has grown long, and every step reads all of it again. If the work is '
-      'not finished, finish the step you are on, then end this part with your HELMY_NEXT note, '
-      'so the next part starts fresh from it. If it is finished, just answer.';
-  static const wrapUpFrom = 'Helmy, keeping the conversation short';
-
-  /// Sessions whose agent was asked to end its part since the person last
-  /// wrote: asked again only after they write.
+  /// Sessions offered compacting since the person last wrote: offered
+  /// again only after they write.
   final _wrappedUp = <String>{};
 
-  /// Asks the agent working in [sessionId], mid-turn, to end its part: only
-  /// where the connection takes a message mid-turn. Never queued for later.
-  Future<void> _wrapUp(String sessionId) async {
-    final run = _active(sessionId);
-    if (run == null || !await run.steer(wrapUpNote)) return;
+  /// Puts [offer] in the chat, before the turn's summary, so the turn still
+  /// reads as done.
+  void _offer(Conversation c, Notice offer) {
+    final end = c.items.lastIndexWhere((i) => i is TurnSummary);
+    c.items.insert(end < 0 ? c.items.length : end, offer);
+  }
+
+  @override
+  Future<void> startNextPart(String sessionId) async {
+    final c = of(sessionId);
+    final at = c.items.lastIndexWhere((i) => i is Notice && i.fix == Fix.nextPart.link);
+    final session = _sessions.byId(sessionId);
+    if (at < 0 || session == null || c.busy) return;
+    final note = (c.items[at] as Notice).details ?? '';
+    // Taken: the offer becomes a plain line, and the next part starts.
+    c.items[at] = Notice('Part done.');
+    _startNextPart(sessionId, session, note);
+  }
+
+  /// What a session is told when the person asks it to carry on after Helmy
+  /// closed mid-work.
+  static const carryOnNote =
+      'Helmy closed while you were working on this. Carry on from where you stopped; '
+      'check what was already done before doing it again.';
+
+  @override
+  Future<void> offerCarryOn(String sessionId) async {
+    await load(sessionId);
     final c = of(sessionId);
     c.items.add(
-      UserMessage(wrapUpNote)
-        ..from = wrapUpFrom
-        ..sentAt = DateTime.now(),
+      Notice(
+        'Helmy closed while this chat was working. It can carry on from where it stopped.',
+        fix: Fix.carryOn.link,
+      ),
     );
     await _persist(sessionId);
     if (!_disposed) notifyListeners();
+  }
+
+  @override
+  Future<void> carryOnAfterRestart(String sessionId) async {
+    final c = of(sessionId);
+    final at = c.items.lastIndexWhere((i) => i is Notice && i.fix == Fix.carryOn.link);
+    final session = _sessions.byId(sessionId);
+    if (at < 0 || session == null || c.busy) return;
+    c.items[at] = Notice('Helmy closed while this chat was working.');
+    await send(session, carryOnNote, from: 'Helmy, after a restart, as you asked');
   }
 
   /// Parts Helmy started by itself in a row, by session, since the person

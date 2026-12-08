@@ -25,9 +25,10 @@ people use T3 Code.
   one choice among them.
 - Helmy sends nothing into a chat that the person did not start (`/goal` and
   schedules are theirs). What Helmy would do on its own, it offers instead.
-  Not yet true everywhere: the wrap-up note past 120K, the next part of long
-  work (`HELMY_NEXT`) and "carry on" after a restart still send by themselves
-  until Phase 2 of the plan turns them into offers.
+  A long chat offers compacting; the next part of long work (`HELMY_NEXT`)
+  is offered, and goes on by itself only while the person is Away or has set
+  a goal; a chat at work when Helmy closed offers to carry on, unless the
+  person turned on resuming by themselves.
 - Developers only. No setting, wording or flow exists for a hypothetical
   non-developer.
 
