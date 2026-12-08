@@ -410,6 +410,12 @@ class const AppSettings({
   /// sandbox, and go ahead without asking.
   final bool sandboxCommands = false,
 
+  /// What each row in the chat list shows besides its title: when it last
+  /// changed, what it waits on or did, and the lines it changed.
+  final bool rowTime = true,
+  final bool rowLine = true,
+  final bool rowChanges = true,
+
   /// A VS Code theme brought in, as `importedThemeToJson` writes it.
   final Map<String, Object?>? themeImport,
 
@@ -629,6 +635,9 @@ class const AppSettings({
     Map<String, Object?>? themeImport,
     bool? carryOnAfterRestart,
     bool? sandboxCommands,
+    bool? rowTime,
+    bool? rowLine,
+    bool? rowChanges,
     String? snapshotSound,
     String? snapshotKey,
     bool? snapshotFlash,
@@ -717,6 +726,9 @@ class const AppSettings({
     themeImport: themeImport ?? this.themeImport,
     carryOnAfterRestart: carryOnAfterRestart ?? this.carryOnAfterRestart,
     sandboxCommands: sandboxCommands ?? this.sandboxCommands,
+    rowTime: rowTime ?? this.rowTime,
+    rowLine: rowLine ?? this.rowLine,
+    rowChanges: rowChanges ?? this.rowChanges,
     snapshotSound: snapshotSound ?? this.snapshotSound,
     snapshotKey: snapshotKey ?? this.snapshotKey,
     snapshotFlash: snapshotFlash ?? this.snapshotFlash,
@@ -808,6 +820,9 @@ class const AppSettings({
     'themeImport': themeImport,
     'carryOnAfterRestart': carryOnAfterRestart,
     'sandboxCommands': sandboxCommands,
+    'rowTime': rowTime,
+    'rowLine': rowLine,
+    'rowChanges': rowChanges,
     'snapshotSound': snapshotSound,
     'snapshotKey': snapshotKey,
     'snapshotFlash': snapshotFlash,
@@ -900,6 +915,9 @@ class const AppSettings({
     themeImport: (json['themeImport'] as Map?)?.cast<String, Object?>(),
     carryOnAfterRestart: json['carryOnAfterRestart'] as bool? ?? false,
     sandboxCommands: json['sandboxCommands'] as bool? ?? false,
+    rowTime: json['rowTime'] as bool? ?? true,
+    rowLine: json['rowLine'] as bool? ?? true,
+    rowChanges: json['rowChanges'] as bool? ?? true,
     snapshotSound: json['snapshotSound'] as String? ?? 'Pop',
     snapshotKey: json['snapshotKey'] as String? ?? '',
     snapshotFlash: json['snapshotFlash'] as bool? ?? true,
@@ -1017,6 +1035,7 @@ const restorableSettings = <String, List<String>>{
   'Device control': ['agentDevices'],
   'Resume chats after restart': ['carryOnAfterRestart'],
   'Sandbox commands': ['sandboxCommands'],
+  'Chat list rows': ['rowTime', 'rowLine', 'rowChanges'],
   'When a screenshot is taken': ['snapshotSound', 'snapshotFlash'],
   'Page appearance': ['previewAppearance'],
   'Search engine': ['searchEngine'],

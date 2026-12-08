@@ -226,6 +226,29 @@ class _Appearance extends StatelessWidget {
           ),
         ),
         _Row(
+          title: 'Chat list rows',
+          description: 'What each chat in the list shows under its title.',
+          control: Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              for (final (label, on, set) in [
+                ('Time', s.rowTime, (bool v) => s.copyWith(rowTime: v)),
+                ('Status line', s.rowLine, (bool v) => s.copyWith(rowLine: v)),
+                ('Changes', s.rowChanges, (bool v) => s.copyWith(rowChanges: v)),
+              ])
+                Row(
+                  mainAxisSize: .min,
+                  spacing: 6,
+                  children: [
+                    Switch(value: on, semanticLabel: label, onChanged: (v) => vm.update(set(v))),
+                    Text(label),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        _Row(
           title: 'Time format',
           description: 'How clock times read: when a message came, a snooze ends, a task runs.',
           control: SizedBox(
