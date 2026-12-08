@@ -202,6 +202,51 @@ class _ComputersState extends State<_Computers> {
   final _link = TextEditingController();
   String? _wrong;
 
+  /// Each computer as last reached, by its link: online with its load,
+  /// offline (null), or not yet asked (absent).
+  final _reached = <String, MachineLoad?>{};
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_check());
+  }
+
+  /// Reaches each paired computer and asks how much room it has.
+  Future<void> _check() async {
+    setState(() {
+      _checking = true;
+      _reached.clear();
+    });
+    await Future.wait([
+      for (final c in widget.vm.settings.computers)
+        if (Pairing.parse(c) case final p?)
+          () async {
+            final link = RemoteLink(p);
+            MachineLoad? got;
+            try {
+              await link.connect().timeout(const Duration(seconds: 10));
+              got = await link.load();
+            } on Object {
+              got = null;
+            } finally {
+              link.dispose();
+            }
+            if (mounted) setState(() => _reached[c] = got);
+          }(),
+    ]);
+    if (mounted) setState(() => _checking = false);
+  }
+
+  String _state(String link) {
+    if (!_reached.containsKey(link)) return _checking ? 'Checking...' : 'Paired.';
+    final l = _reached[link];
+    if (l == null) return 'Offline: not reached. Is Helmy open there, with Phone on?';
+    final line = loadLine(l);
+    return ['Online', if (line.isNotEmpty) line, ?shortOn(l)].join(' · ');
+  }
+
   @override
   void dispose() {
     _link.dispose();
@@ -259,7 +304,7 @@ class _ComputersState extends State<_Computers> {
         for (final c in paired)
           _Row(
             title: c.pairing?.name ?? 'A computer',
-            description: c.pairing == null ? 'Its link no longer reads.' : 'Paired.',
+            description: c.pairing == null ? 'Its link no longer reads.' : _state(c.link),
             control: Button(
               variant: .ghost,
               size: .sm,
@@ -273,6 +318,16 @@ class _ComputersState extends State<_Computers> {
                 ),
               ),
               child: const Text('Remove'),
+            ),
+          ),
+        if (paired.isNotEmpty)
+          Align(
+            alignment: .centerLeft,
+            child: Button(
+              variant: .outline,
+              size: .sm,
+              onPressed: _checking ? null : () => unawaited(_check()),
+              child: Text(_checking ? 'Checking...' : 'Check them again'),
             ),
           ),
         Row(

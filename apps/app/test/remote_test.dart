@@ -178,6 +178,22 @@ void main() {
     expect(File(first.attachments.single).readAsStringSync(), contains('only its address came'));
   });
 
+  test('another computer asks how much room this one has, and is told what it measured', () async {
+    final link = RemoteLink(
+      Pairing(hosts: const ['127.0.0.1'], port: port, key: key, name: 'Studio'),
+    );
+    addTearDown(link.dispose);
+    await link.connect();
+    await until(() => link.state == LinkState.connected);
+    final load = await link.load();
+    expect(load, isNotNull);
+    if (Platform.isMacOS || Platform.isLinux) {
+      expect(load!.memTotal, greaterThan(0));
+      expect(load.memFree, inInclusiveRange(1, load.memTotal!));
+      expect(load.diskFree, inInclusiveRange(1, load.diskTotal!));
+    }
+  });
+
   test('a phone without the key is closed on, and told nothing', () async {
     final ws = await WebSocket.connect('ws://127.0.0.1:$port/ws');
     final got = <Object?>[];

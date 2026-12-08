@@ -12,6 +12,7 @@ import '../../../domain/models/chat_item.dart';
 import '../chat_apps.dart';
 import 'remote_crypto.dart';
 import 'served.dart';
+import '../machine_load.dart';
 
 /// A thread as a phone sees it: enough for its row and its state.
 typedef RemoteThread = ({
@@ -290,6 +291,8 @@ class RemoteLink extends ChangeNotifier {
       trouble = null;
     }
     switch (m['type']) {
+      case 'load':
+        _load?.complete(loadFromJson(m.cast()));
       case 'state':
         chats = [
           for (final j in (m['chats'] as List? ?? const []).whereType<Map>())
@@ -401,6 +404,22 @@ class RemoteLink extends ChangeNotifier {
       _send({'type': 'question', 'id': id, 'request': prompt.requestId, 'answers': prompt.answers});
 
   Future<void> interrupt(String id) => _send({'type': 'interrupt', 'id': id});
+
+  Completer<MachineLoad?>? _load;
+
+  /// How much room the computer at the other end has, as it measures it;
+  /// null when it did not answer in time.
+  Future<MachineLoad?> load() async {
+    final waiting = _load ??= Completer<MachineLoad?>();
+    await _send({'type': 'load'});
+    try {
+      return await waiting.future.timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      return null;
+    } finally {
+      _load = null;
+    }
+  }
 
   /// A new chat on the Mac, starting with [text]; [made] says its id.
   final _starting = <String, Completer<String>>{};
