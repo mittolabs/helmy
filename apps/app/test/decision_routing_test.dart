@@ -240,7 +240,8 @@ void main() {
       const EngineInfo(id: 'next', name: 'Next', capabilities: {Capability.tools}),
       'from next',
     );
-    final (repo, session) = await make([first, next], _Decider());
+    final decider = _Decider();
+    final (repo, session) = await make([first, next], decider);
     addTearDown(repo.dispose);
     await sessions.save(
       session.copyWith(
@@ -249,6 +250,7 @@ void main() {
     );
     expect(await answerTo(repo, session, 'change the code'), 'from next');
     expect(first.sent, isEmpty);
+    expect(decider.asked, isEmpty, reason: 'held: no model reads it first');
     expect((next.launches.single.model, next.launches.single.effort), ('big-1', 'high'));
     final by = repo.of(session.id).items.whereType<TurnSummary>().last;
     expect((by.engineId, by.effort, by.why), ('next', 'high', 'chosen by you'));
