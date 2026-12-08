@@ -98,11 +98,13 @@ const List<SettingEntry> settingsIndex = [
   ),
   // Appearance.
   (title: 'Theme', section: .appearance, keywords: 'dark light mode system color scheme'),
+  (title: 'Chat list: time', section: .appearance, keywords: 'sidebar chat list row time'),
   (
-    title: 'Chat list rows',
+    title: 'Chat list: status line',
     section: .appearance,
-    keywords: 'sidebar rows time status line changes compact list',
+    keywords: 'sidebar chat list row status line',
   ),
+  (title: 'Chat list: changes', section: .appearance, keywords: 'sidebar chat list row changes'),
   (title: 'Colors', section: .appearance, keywords: 'palette theme stone mist colours'),
   (
     title: 'Import VS Code theme',
