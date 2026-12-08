@@ -20,21 +20,31 @@ enum PermissionLevel {
   };
 }
 
-/// Who decides what a chat's agent asks to do (chosen in Developer mode).
+/// Who decides what a chat's agent asks to do, chosen under the message box.
 /// Whatever it is, secrets stay in the vault, and the agent's own questions
 /// and plans are the person's.
 enum ApprovalMode {
-  /// Helmy: what only looks or changes the chat's folder goes ahead, the
-  /// rest is judged against what the person asked; only what cannot be
-  /// undone, or leaves the computer, is put to them.
-  helmy('Helmy decides', 'Asks you only about what cannot be undone'),
+  /// Edits: what only looks, harmless reading commands, and changes inside
+  /// the chat's folder go ahead; every other command, and anything outside
+  /// the folder, is the person's to allow. The default (decision 0017), as
+  /// Claude Code's "accept edits".
+  edits('Allow edits', 'Reading and changes in this folder go ahead; commands are asked'),
 
   /// The person: what only looks goes ahead; every change and command is
   /// theirs to allow.
   person('Ask me', 'Only reading goes ahead; you allow every change and command'),
 
   /// Nobody: everything goes ahead without asking.
-  all('Allow all', 'Everything goes ahead without asking. Only for work you trust');
+  all('Allow all', 'Everything goes ahead without asking. Only for work you trust'),
+
+  /// Helmy: what only looks or changes the chat's folder goes ahead, the
+  /// rest is judged against what the person asked; only what cannot be
+  /// undone, or leaves the computer, is put to them. A model judges each
+  /// step, which takes a few seconds: chosen, never the default.
+  helmy('Helmy decides', 'A model judges each step; asks you only about what cannot be undone');
+
+  /// The next mode, as Shift+Tab steps through them in the message box.
+  ApprovalMode get next => values[(index + 1) % values.length];
 
   const ApprovalMode(this.label, this.description);
   final String label;

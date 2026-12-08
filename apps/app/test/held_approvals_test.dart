@@ -65,6 +65,24 @@ class _Run implements EngineRun {
   final questionAnswers = <Map<String, String>>[];
   var _asks = 0;
 
+  /// The agent asks to edit [path].
+  void askToEdit(String path) {
+    _asks++;
+    final input = {'file_path': path, 'old_string': 'a', 'new_string': 'b'};
+    items
+      ..add(ToolCall(id: 't$_asks', name: 'Edit', input: input))
+      ..add(
+        PermissionPrompt(
+          requestId: 'r$_asks',
+          toolName: 'Edit',
+          input: input,
+          suggestions: const [],
+          toolUseId: 't$_asks',
+        ),
+      );
+    _changes.add(false);
+  }
+
   void askToPush({String description = 'Push the branch'}) {
     _asks++;
     final input = {'command': 'git push origin feature', 'description': description};
@@ -113,7 +131,8 @@ class _Run implements EngineRun {
 
   /// The turn starts by asking to push, and does not end on its own.
   @override
-  void send(String text, {List<String> attachments = const []}) => scheduleMicrotask(askToPush);
+  void send(String text, {List<String> attachments = const []}) =>
+      scheduleMicrotask(text.startsWith('Edit ') ? () => askToEdit(text.substring(5)) : askToPush);
 
   /// Told yes mid-turn, it takes the same step again, described afresh.
   @override
@@ -169,9 +188,10 @@ void main() {
     await root.delete(recursive: true);
   });
 
+  // These tests are about Helmy's judge, which a chat now chooses (0017).
   Future<Session> chat({bool away = false}) async {
     final s = (await sessions.create(cwd: root.path, title: 'Ship it') as Ok).value as Session;
-    final saved = s.copyWith(away: away);
+    final saved = s.copyWith(away: away, approvals: .helmy);
     await sessions.save(saved);
     return saved;
   }
@@ -212,9 +232,47 @@ void main() {
       expect(engine.judged, isEmpty);
     });
 
-    test('the choice is kept with the chat, and Helmy decides by default', () async {
+    test(
+      'allowing edits: an edit in the folder goes ahead, a command is asked, and no model judges',
+      () async {
+        final s = await chatWith(.edits);
+        await repo.send(s, 'Edit ${root.path}/notes.md');
+        await until(() => engine.run?.answers.isNotEmpty ?? false);
+        expect(engine.run!.answers.single.$2, PermissionAnswer.allow);
+        final s2 = await chatWith(.edits);
+        await repo.send(s2, 'Push the branch');
+        await until(() => _asked(repo, s2.id));
+        expect(prompt(s2.id, 'r1').decision, PermissionDecision.pending);
+        expect(engine.judged, isEmpty);
+      },
+    );
+
+    test('allowing edits: an edit outside the folder is asked', () async {
+      final s = await chatWith(.edits);
+      await repo.send(s, 'Edit /etc/hosts');
+      await until(() => _asked(repo, s.id));
+      expect(prompt(s.id, 'r1').decision, PermissionDecision.pending);
+    });
+
+    test('Shift+Tab steps through every mode, back to the first', () {
+      expect(
+        [for (var m = ApprovalMode.edits, i = 0; i < 5; m = m.next, i++) m],
+        [
+          ApprovalMode.edits,
+          ApprovalMode.person,
+          ApprovalMode.all,
+          ApprovalMode.helmy,
+          ApprovalMode.edits,
+        ],
+      );
+    });
+
+    test('the choice is kept with the chat, and edits are allowed by default', () async {
+      final fresh = (await sessions.create(cwd: root.path, title: 'New') as Ok).value as Session;
+      expect(fresh.approvals, ApprovalMode.edits);
+      expect(Session.fromJson(fresh.toJson()).approvals, ApprovalMode.edits);
       final s = await chat();
-      expect(s.approvals, ApprovalMode.helmy);
+      expect(Session.fromJson(s.toJson()).approvals, ApprovalMode.helmy);
       expect(
         Session.fromJson(s.copyWith(approvals: .person).toJson()).approvals,
         ApprovalMode.person,

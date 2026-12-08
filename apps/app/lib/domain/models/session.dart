@@ -76,7 +76,7 @@ class const Session({
 
   /// Who decides what its agent asks to do (Developer mode): Helmy, the
   /// person, or nobody (everything goes ahead).
-  final ApprovalMode approvals = .helmy,
+  final ApprovalMode approvals = .edits,
 
   /// How often it has been opened, halving every two weeks (`openScore`),
   /// as of [openedAt]: search puts the chats opened most lately first.
@@ -286,7 +286,7 @@ class const Session({
     'size': ?size,
     'goal': ?goal,
     if (goalPaused) 'goalPaused': true,
-    if (approvals != .helmy) 'approvals': approvals.name,
+    if (approvals != .edits) 'approvals': approvals.name,
     if (opens > 0) 'opens': opens,
     if (openedAt != null) 'openedAt': openedAt!.toIso8601String(),
     'shareUrl': ?shareUrl,
@@ -339,7 +339,7 @@ class const Session({
       goal: json['goal'] as String?,
       goalPaused: json['goalPaused'] == true,
       approvals:
-          ApprovalMode.values.where((a) => a.name == json['approvals']).firstOrNull ?? .helmy,
+          ApprovalMode.values.where((a) => a.name == json['approvals']).firstOrNull ?? .edits,
       opens: (json['opens'] as num?)?.toDouble() ?? 0,
       openedAt: DateTime.tryParse('${json['openedAt'] ?? ''}'),
       shareUrl: json['shareUrl'] as String?,

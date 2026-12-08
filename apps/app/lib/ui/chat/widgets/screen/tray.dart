@@ -213,6 +213,7 @@ class _ApprovalsPicker extends StatelessWidget {
   final bool words;
 
   static IconData iconOf(ApprovalMode m) => switch (m) {
+    .edits => AshlarIconsRoundedStroke.filePen,
     .helmy => AshlarIconsRoundedStroke.shieldCheck,
     .person => AshlarIconsRoundedStroke.userCheck,
     .all => AshlarIconsRoundedStroke.shieldOff,

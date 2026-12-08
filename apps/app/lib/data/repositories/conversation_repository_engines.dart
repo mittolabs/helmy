@@ -1473,14 +1473,29 @@ class ConversationRepositoryEngines extends ConversationRepository {
         }
         continue;
       }
-      // The chat's choice: everything goes ahead, or only what looks does
-      // and the rest is the person's, or Helmy judges.
+      // The chat's choice: everything goes ahead; reading and the folder's
+      // edits do and the rest is the person's; only reading does; or Helmy
+      // judges.
       switch (session.approvals) {
         case .all:
           _settleApproval(sessionId, run, p, (
             verdict: Verdict.allow,
             why: 'This chat allows everything.',
           ));
+          continue;
+        case .edits:
+          // What no wording should get past the person still asks first.
+          final now = Approvals.mustAsk(p, folder) == null
+              ? Approvals.atOnce(p, folder, call: call)
+              : null;
+          _settleApproval(
+            sessionId,
+            run,
+            p,
+            now != null && now.verdict == Verdict.allow
+                ? now
+                : (verdict: Verdict.ask, why: 'This chat allows edits; commands ask you first.'),
+          );
           continue;
         case .person:
           final now = Approvals.atOnce(p, folder, call: call);
