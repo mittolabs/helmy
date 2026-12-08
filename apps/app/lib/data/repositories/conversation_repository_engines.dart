@@ -112,8 +112,10 @@ class ConversationRepositoryEngines extends ConversationRepository {
     this._log,
     this._lessons,
     bool Function(String repo)? ownCopies,
+    bool Function()? sandbox,
     this.holdMargin = const Duration(seconds: 30),
   }) : _ownCopies = ownCopies ?? ((_) => false),
+       _sandbox = sandbox ?? (() => false),
        _enabled = enabled ?? ((_) => true),
        _rules = rules ?? (() => const []);
 
@@ -228,6 +230,9 @@ class ConversationRepositoryEngines extends ConversationRepository {
   /// project asks for that ([_ownCopies]).
   final Worktrees? _worktrees;
   final bool Function(String repo) _ownCopies;
+
+  /// Whether commands run in the connections' own sandboxes (Settings).
+  final bool Function() _sandbox;
 
   /// The model on this Mac, asked what a message needs before it is routed.
   final Decider? _decider;
@@ -960,6 +965,7 @@ class ConversationRepositoryEngines extends ConversationRepository {
           level: session.level == .readOnly ? PermissionLevel.readOnly : PermissionLevel.ask,
           resumeId: session.threads[engineId]?.resumeId,
           sessionId: session.id,
+          sandbox: _sandbox(),
           lessons: _lessons == null
               ? null
               : LessonRepository.asInstructions(_lessons.forProject(session.repo ?? session.cwd)),

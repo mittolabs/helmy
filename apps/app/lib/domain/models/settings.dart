@@ -406,6 +406,10 @@ class const AppSettings({
   /// Chats at work when Helmy closed carry on when it opens again.
   final bool carryOnAfterRestart = false,
 
+  /// Commands run fenced in to the chat's folders, by the connection's own
+  /// sandbox, and go ahead without asking.
+  final bool sandboxCommands = false,
+
   /// A VS Code theme brought in, as `importedThemeToJson` writes it.
   final Map<String, Object?>? themeImport,
 
@@ -624,6 +628,7 @@ class const AppSettings({
     bool? agentDevices,
     Map<String, Object?>? themeImport,
     bool? carryOnAfterRestart,
+    bool? sandboxCommands,
     String? snapshotSound,
     String? snapshotKey,
     bool? snapshotFlash,
@@ -711,6 +716,7 @@ class const AppSettings({
     agentDevices: agentDevices ?? this.agentDevices,
     themeImport: themeImport ?? this.themeImport,
     carryOnAfterRestart: carryOnAfterRestart ?? this.carryOnAfterRestart,
+    sandboxCommands: sandboxCommands ?? this.sandboxCommands,
     snapshotSound: snapshotSound ?? this.snapshotSound,
     snapshotKey: snapshotKey ?? this.snapshotKey,
     snapshotFlash: snapshotFlash ?? this.snapshotFlash,
@@ -801,6 +807,7 @@ class const AppSettings({
     'agentDevices': agentDevices,
     'themeImport': themeImport,
     'carryOnAfterRestart': carryOnAfterRestart,
+    'sandboxCommands': sandboxCommands,
     'snapshotSound': snapshotSound,
     'snapshotKey': snapshotKey,
     'snapshotFlash': snapshotFlash,
@@ -892,6 +899,7 @@ class const AppSettings({
     agentDevices: json['agentDevices'] as bool? ?? true,
     themeImport: (json['themeImport'] as Map?)?.cast<String, Object?>(),
     carryOnAfterRestart: json['carryOnAfterRestart'] as bool? ?? false,
+    sandboxCommands: json['sandboxCommands'] as bool? ?? false,
     snapshotSound: json['snapshotSound'] as String? ?? 'Pop',
     snapshotKey: json['snapshotKey'] as String? ?? '',
     snapshotFlash: json['snapshotFlash'] as bool? ?? true,
@@ -1008,6 +1016,7 @@ const restorableSettings = <String, List<String>>{
   'Zoom': ['previewZoom'],
   'Device control': ['agentDevices'],
   'Resume chats after restart': ['carryOnAfterRestart'],
+  'Sandbox commands': ['sandboxCommands'],
   'When a screenshot is taken': ['snapshotSound', 'snapshotFlash'],
   'Page appearance': ['previewAppearance'],
   'Search engine': ['searchEngine'],

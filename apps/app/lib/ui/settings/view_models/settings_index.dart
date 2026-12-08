@@ -26,6 +26,11 @@ const List<SettingEntry> settingsIndex = [
     keywords: 'simulator emulator phone device panel tap apps computer use',
   ),
   (
+    title: 'Sandbox commands',
+    section: .general,
+    keywords: 'sandbox seatbelt bubblewrap commands bash safe approvals',
+  ),
+  (
     title: 'Resume chats after restart',
     section: .general,
     keywords: 'resume restart crash update continue',
