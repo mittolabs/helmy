@@ -47,6 +47,11 @@ class const Session({
   final String? repo,
   final String? branch,
 
+  /// Before its first message, in a repository: whether to work in a new
+  /// worktree of its own (true) or in the folder (false), as the person
+  /// chose; null takes the project's setting.
+  final bool? newCopy,
+
   /// Its pull request's checks are followed: a failure goes to the agent to
   /// fix, a pass to the user.
   final bool watchChecks = false,
@@ -163,6 +168,7 @@ class const Session({
     bool wake = false,
     String? repo,
     String? branch,
+    bool? newCopy,
     bool? watchChecks,
     String? chatId,
     Map<String, Object?>? panel,
@@ -220,6 +226,7 @@ class const Session({
     snoozedUntil: wake ? null : snoozedUntil ?? this.snoozedUntil,
     repo: repo ?? this.repo,
     branch: branch ?? this.branch,
+    newCopy: newCopy ?? this.newCopy,
     watchChecks: watchChecks ?? this.watchChecks,
     sideOf: sideOf,
     chatId: chatId ?? this.chatId,
@@ -270,6 +277,7 @@ class const Session({
     if (snoozedUntil != null) 'snoozedUntil': snoozedUntil!.toIso8601String(),
     'repo': ?repo,
     'branch': ?branch,
+    'newCopy': ?newCopy,
     if (watchChecks) 'watchChecks': true,
     'sideOf': ?sideOf,
     'chatId': ?chatId,
@@ -322,6 +330,7 @@ class const Session({
       snoozedUntil: DateTime.tryParse('${json['snoozedUntil'] ?? ''}'),
       repo: json['repo'] as String?,
       branch: json['branch'] as String?,
+      newCopy: json['newCopy'] as bool?,
       watchChecks: json['watchChecks'] == true,
       sideOf: json['sideOf'] as String?,
       chatId: json['chatId'] as String?,

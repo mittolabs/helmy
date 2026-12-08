@@ -149,6 +149,10 @@ abstract class ConversationRepository extends ChangeNotifier {
   /// Carries on work Helmy closed in the middle of, as the person asked.
   Future<void> carryOnAfterRestart(String sessionId) async {}
 
+  /// Whether a new chat in [repo] works in a worktree of its own, as the
+  /// project is set.
+  bool ownCopiesIn(String repo) => false;
+
   /// Starts a fresh session in the chat: the conversation stays on screen,
   /// and no connection is handed it again.
   Future<void> clear(String sessionId) async {}
