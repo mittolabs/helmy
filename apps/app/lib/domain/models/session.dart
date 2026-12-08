@@ -52,6 +52,9 @@ class const Session({
   /// chose; null takes the project's setting.
   final bool? newCopy,
 
+  /// The GitHub issues its messages took up (`#123`): number, title, link.
+  final List<({int number, String title, String url})> issues = const [],
+
   /// Its pull request's checks are followed: a failure goes to the agent to
   /// fix, a pass to the user.
   final bool watchChecks = false,
@@ -169,6 +172,7 @@ class const Session({
     String? repo,
     String? branch,
     bool? newCopy,
+    List<({int number, String title, String url})>? issues,
     bool? watchChecks,
     String? chatId,
     Map<String, Object?>? panel,
@@ -227,6 +231,7 @@ class const Session({
     repo: repo ?? this.repo,
     branch: branch ?? this.branch,
     newCopy: newCopy ?? this.newCopy,
+    issues: issues ?? this.issues,
     watchChecks: watchChecks ?? this.watchChecks,
     sideOf: sideOf,
     chatId: chatId ?? this.chatId,
@@ -278,6 +283,10 @@ class const Session({
     'repo': ?repo,
     'branch': ?branch,
     'newCopy': ?newCopy,
+    if (issues.isNotEmpty)
+      'issues': [
+        for (final i in issues) {'number': i.number, 'title': i.title, 'url': i.url},
+      ],
     if (watchChecks) 'watchChecks': true,
     'sideOf': ?sideOf,
     'chatId': ?chatId,
@@ -331,6 +340,11 @@ class const Session({
       repo: json['repo'] as String?,
       branch: json['branch'] as String?,
       newCopy: json['newCopy'] as bool?,
+      issues: [
+        for (final i in (json['issues'] as List? ?? const []).whereType<Map>())
+          if (i['number'] is int)
+            (number: i['number'] as int, title: '${i['title']}', url: '${i['url']}'),
+      ],
       watchChecks: json['watchChecks'] == true,
       sideOf: json['sideOf'] as String?,
       chatId: json['chatId'] as String?,

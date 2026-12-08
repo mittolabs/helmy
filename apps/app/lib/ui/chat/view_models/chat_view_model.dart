@@ -12,6 +12,7 @@ import '../../../data/repositories/session_repository.dart';
 import '../../../data/repositories/settings_repository.dart';
 import '../../../domain/models/permission_rule.dart';
 import '../../../data/services/chat_apps.dart';
+import '../../../data/services/issues.dart';
 import '../../../data/services/engines/agent_engine.dart';
 import '../../../domain/models/chat_item.dart';
 import '../../../domain/models/engine.dart';
@@ -497,6 +498,18 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
     if (s == null) return Future.value(const []);
     return _commands ??= _conversations.commands(s);
   }
+
+  Future<List<Issue>>? _issues;
+
+  /// The open GitHub issues of the chat's repository, read once a chat.
+  Future<List<Issue>> issues() {
+    final s = session;
+    if (s == null || !inRepo) return Future.value(const []);
+    return _issues ??= openIssues(s.cwd);
+  }
+
+  /// Opens one of the chat's issues on GitHub.
+  Future<void> openIssue(Issue issue) async => _desktop?.open(issue.url);
 
   /// The session folder's files, read again when [fresh].
   Future<List<String>> files({bool fresh = false}) {
@@ -1730,6 +1743,16 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
         return const .ok(null);
       }
       if (goalCommand(text) case final command?) return _goal(s, command);
+    }
+    // The issues it takes up, kept on the chat to show and open.
+    if (_issues != null) {
+      final named = issuesIn(text, await _issues!);
+      final have = {for (final i in s.issues) i.number};
+      final added = [
+        for (final i in named)
+          if (!have.contains(i.number)) i,
+      ];
+      if (added.isNotEmpty) await _sessions.save(s.copyWith(issues: [...s.issues, ...added]));
     }
     if (comments.isNotEmpty) {
       text = '${commentsText(comments)}${text.trim().isEmpty ? '' : '\n\n${text.trim()}'}';

@@ -18,6 +18,7 @@ import '../../core/ashlar/empty.dart';
 import '../../core/windows.dart';
 
 import '../../../data/services/chat_apps.dart';
+import '../../../data/services/issues.dart';
 
 import '../../../data/repositories/settings_repository.dart';
 import '../../../utils/project_files.dart';
@@ -224,6 +225,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final before = text.substring(0, caret.clamp(0, text.length));
     final command = RegExp(r'^/([\w:.-]*)$').firstMatch(before);
     final mention = RegExp(r'(?:^|\s)@([^\s@]*)$').firstMatch(before);
+    final issue = RegExp(r'(?:^|\s)#(\w*)$').firstMatch(before);
     List<_Suggestion> next = const [];
     if (command != null) {
       final typed = command.group(1)!;
@@ -236,6 +238,13 @@ class _ChatScreenState extends State<ChatScreen> {
       final typed = mention.group(1)!;
       final picked = fuzzyPick(await vm.files(fresh: typed.isEmpty), typed);
       next = [for (final p in picked) (label: p, detail: '', insert: '@$p ')];
+    } else if (issue != null) {
+      // "#" offers the repository's open issues, from GitHub.
+      final typed = issue.group(1)!;
+      next = [
+        for (final i in issuesFor(typed, await vm.issues()))
+          (label: '#${i.number}', detail: i.title, insert: '#${i.number} '),
+      ];
     }
     if (!mounted || _text.text != text) return;
     setState(() {
@@ -254,7 +263,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final text = _text.text;
     final caret = _text.selection.baseOffset < 0 ? text.length : _text.selection.baseOffset;
     final before = text.substring(0, caret);
-    final start = s.insert.startsWith('/') ? 0 : before.lastIndexOf('@');
+    final start = s.insert.startsWith('/')
+        ? 0
+        : before.lastIndexOf(s.insert.startsWith('#') ? '#' : '@');
     final after = text.substring(caret);
     _text.value = TextEditingValue(
       text: '${text.substring(0, start)}${s.insert}$after',
