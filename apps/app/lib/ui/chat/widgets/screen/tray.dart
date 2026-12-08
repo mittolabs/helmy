@@ -73,6 +73,17 @@ class _Tray extends StatelessWidget {
                   ),
                 ),
               ),
+            // The GitHub issues the chat took up, each a press from its page.
+            for (final issue in session.issues.take(2))
+              Tooltip(
+                message: '#${issue.number}: ${issue.title}. Press to open it on GitHub.',
+                child: _TrayButton(
+                  icon: AshlarIconsRoundedStroke.circleDot,
+                  label: '#${issue.number}',
+                  words: words,
+                  onPressed: () => vm.openIssue(issue),
+                ),
+              ),
             if (vm.changedLines case (:final added, :final removed)
                 when added + removed > 0 || (vm.changedFiles ?? 0) > 0)
               Tooltip(
