@@ -1,47 +1,42 @@
 # CLAUDE.md
 
-Helmy: dream it, do it. A desktop app you talk to, that gets things done in
-your folders and accounts.
+Helmy: dream it, do it. A control room for getting things done: your coding
+agents side by side, across your machines and your phone, through to a green
+build.
 
 In the Mittolabs workspace its product page is `docs/products/helmy.md` and its
 working notes `docs/notes/helmy.md`. Decision `0008` is why it is Dart and
-Flutter, and `0012` why its UI is Ashlar UI.
+Flutter, `0012` why its UI is Ashlar UI, and `0017` why it is a control room
+and not an assistant. The plan, phase by phase: `docs/notes/helmy-t3-parity-plan.md`.
 
-## The rule everything follows
+## The rule everything follows (decision 0017)
 
-**Helmy is the assistant. Nothing else is.** Claude Code, Codex and models on
-Ollama are connections: the means Helmy uses to get things done, added in
-Settings the way you add an account. After that they never speak for themselves.
+**The person is in charge, and can see everything.** Claude Code, Codex,
+OpenCode and the model on this computer show as themselves: their names, their
+models, their effort, their sessions. Helmy is the app around them, used the way
+people use T3 Code.
 
-- In a conversation, Helmy never names them, never says it is one of them, and
-  never passes on their wording: their errors, their notices, their quirks.
-  Talking to Helmy should feel like talking to a model of its own.
-- Which connection answers a message is Helmy's choice, made per message
-  (capability, then measured headroom, then the model on this computer). It is
-  never a choice you have to make.
-- Which one answered is shown on request: on each answer, on hover, its
-  logo, its name, the model and why Helmy chose it. That says where the
-  answer came from; it does not make the connection the voice.
-- Developer mode (Settings > General, on by default since 0.21) lets a person
-  hold a chat to a connection and model, with its effort and speed, and choose
-  who decides what its agent asks to do, from under the message box. The
-  controls are visible; the choice stays Helmy's until the person makes it,
-  so every control starts at "Helmy chooses". Off, nothing of it shows.
-- Otherwise, Settings (and the first-run onboarding) are the only places
-  they appear, as connections to add, check and remove.
-
-When a change would let one of them show through anywhere else (its
-wording, its errors, its voice), it is a bug.
+- Helmy may suggest and set defaults; the person can always see what it did and
+  change it. Nothing is hidden.
+- The model picker is always under the message box. **Auto** is one choice in
+  it: Helmy routes each message by capability, then measured headroom, then the
+  model on this computer, and each answer says on hover what it chose and why.
+- Approvals come from the person or the project's rules; Helmy judging them is
+  one choice among them.
+- Helmy sends nothing into a chat that the person did not start (`/goal` and
+  schedules are theirs). What Helmy would do on its own, it offers instead.
+  Not yet true everywhere: the wrap-up note past 120K, the next part of long
+  work (`HELMY_NEXT`) and "carry on" after a restart still send by themselves
+  until Phase 2 of the plan turns them into offers.
+- Developers only. No setting, wording or flow exists for a hypothetical
+  non-developer.
 
 ## Two principles every change is judged by
 
-**Helmy chooses for the user.** Opinionated, intent-based design: the user
-says what they want, and Helmy decides how (which connection, which model,
-how much effort, how many opinions), well and efficiently. Complexity is
-carried by Helmy, not handed over (Tesler's law). No model pickers, effort
-dials or knobs that only exist because we did not decide, outside Developer
-mode, which is for people who want to choose and says so. A setting earns its
-place only when people genuinely differ in what they want.
+**A setting earns its place when people genuinely differ in what they want.**
+Defaults are chosen well so most people never touch them; every default can be
+seen and changed where it acts (under the message box, on the answer), not only
+in Settings.
 
 **When something goes wrong, Helmy shows the cause and the fix.** Never a
 vague failure, never "go to Settings to find out". Every problem says what

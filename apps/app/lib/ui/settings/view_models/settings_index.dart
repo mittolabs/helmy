@@ -91,11 +91,6 @@ const List<SettingEntry> settingsIndex = [
     section: .general,
     keywords: 'sleep caffeinate awake power energy keep running laptop',
   ),
-  (
-    title: 'Developer mode',
-    section: .general,
-    keywords: 'developer dev mode pick model connection effort speed advanced approvals permissions allow all plan first',
-  ),
   // Appearance.
   (title: 'Theme', section: .appearance, keywords: 'dark light mode system color scheme'),
   (title: 'Colors', section: .appearance, keywords: 'palette theme stone mist colours'),

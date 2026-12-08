@@ -146,10 +146,8 @@ void main() {
   late ConversationRepositoryEngines repo;
   late _Engine engine;
   late StorageService storage;
-  var developer = true;
 
   setUp(() async {
-    developer = true;
     root = await Directory.systemTemp.createTemp('held');
     storage = storageAt(root);
     sessions = SessionRepositoryLocal(storage);
@@ -161,7 +159,6 @@ void main() {
       meter: meter,
       storage: storage,
       sessions: sessions,
-      developerMode: () => developer,
     );
   });
   tearDown(() async {
@@ -189,7 +186,7 @@ void main() {
     expect(done(), isTrue);
   }
 
-  group('who decides (Developer mode)', () {
+  group('who decides', () {
     Future<Session> chatWith(ApprovalMode mode) async {
       final s = await chat();
       final saved = s.copyWith(approvals: mode);
@@ -213,15 +210,6 @@ void main() {
       expect(prompt(s.id, 'r1').decision, PermissionDecision.pending);
       expect(engine.run!.answers, isEmpty);
       expect(engine.judged, isEmpty);
-    });
-
-    test('with Developer mode off, Helmy decides whatever the chat was set to', () async {
-      developer = false;
-      final s = await chatWith(.all);
-      await repo.send(s, 'Push the branch');
-      await until(() => _asked(repo, s.id));
-      expect(engine.judged, isNotEmpty);
-      expect(prompt(s.id, 'r1').why, 'Push your branch to GitHub?');
     });
 
     test('the choice is kept with the chat, and Helmy decides by default', () async {

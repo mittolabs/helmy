@@ -178,7 +178,7 @@ class _ToolsState extends State<_Tools> {
                 children: [
                   for (final c in found)
                     Tooltip(
-                      message: c.description.isEmpty ? c.name : withoutNames(c.description),
+                      message: c.description.isEmpty ? c.name : c.description,
                       child: Container(
                         padding: const .symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(

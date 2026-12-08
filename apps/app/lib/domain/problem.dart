@@ -1,5 +1,4 @@
 import '../utils/format.dart';
-import 'helmy_voice.dart';
 
 /// The one action that fixes a problem, where it happened.
 enum Fix {
@@ -151,7 +150,7 @@ bool isUsageLimit(String text) => RegExp(
 Problem diagnose(String? raw, {String? engineId, DateTime? now}) {
   final text = raw ?? '';
   final e = text.toLowerCase();
-  final details = text.trim().isEmpty ? null : withoutNames(text.trim());
+  final details = text.trim().isEmpty ? null : text.trim();
   Problem p(String what, Fix fix, {DateTime? until, bool limit = false}) =>
       Problem(what, fix, details: details, engineId: engineId, until: until, limit: limit);
 

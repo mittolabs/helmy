@@ -109,19 +109,16 @@ class _Tray extends StatelessWidget {
                 onPressed: () => unawaited(vm.setAway(!vm.away)),
               ),
             ),
-            // Developer mode's: with their words where the strip has room,
-            // as icons where it has less, and not at all in a narrow window (room
-            // for the folder, branch and Away first).
-            if (vm.developerMode && box.maxWidth >= 600) ...[
-              if (devWords)
-                Flexible(child: _ApprovalsPicker(vm: vm, words: true))
-              else
-                _ApprovalsPicker(vm: vm, words: false),
-              if (devWords)
-                Flexible(flex: 2, child: _ModelPicker(vm: vm, words: true))
-              else
-                _ModelPicker(vm: vm, words: false),
-            ],
+            // Who approves, and the model (decision 0017: always shown). With
+            // their words where the strip has room; where it has less, the
+            // model as an icon, its menu holding the approvals too. Not at a
+            // phone's width (the phone remote), where the folder, branch and
+            // Away take the room.
+            if (devWords) ...[
+              Flexible(child: _ApprovalsPicker(vm: vm, words: true)),
+              Flexible(flex: 2, child: _ModelPicker(vm: vm, words: true)),
+            ] else if (words)
+              _ModelPicker(vm: vm, words: false),
           ],
         );
       },
@@ -208,7 +205,7 @@ class _TrayButton extends StatelessWidget {
   }
 }
 
-/// Developer mode's approvals, under the message box: who decides what the
+/// The approvals picker, under the message box: who decides what the
 /// chat's agent asks to do, and whether it plans first.
 class _ApprovalsPicker extends StatelessWidget {
   const _ApprovalsPicker({required this.vm, required this.words});
@@ -221,6 +218,31 @@ class _ApprovalsPicker extends StatelessWidget {
     .all => AshlarIconsRoundedStroke.shieldOff,
   };
 
+  /// Its menu's items, also shown inside the model picker's menu where
+  /// the tray has no room for this one.
+  static List<Widget> itemsFor(ChatViewModel vm) {
+    final mode = vm.approvals;
+    return [
+      const MenuLabel(child: Text('Who decides')),
+      for (final m in ApprovalMode.values)
+        MenuItem(
+          selected: mode == m,
+          leading: AshlarIcon(iconOf(m), size: 16),
+          onPressed: () => unawaited(vm.setApprovals(m)),
+          child: Tooltip(message: m.description, child: Text(m.label)),
+        ),
+      const MenuSeparator(),
+      MenuCheckboxItem(
+        checked: vm.planFirst,
+        onChanged: (on) => unawaited(vm.setPlanFirst(on)),
+        child: const Tooltip(
+          message: 'Only reads and plans; the work starts when you approve the plan',
+          child: Text('Plan first'),
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AshlarTheme.of(context);
@@ -229,25 +251,7 @@ class _ApprovalsPicker extends StatelessWidget {
     final label = [mode.label, if (vm.planFirst) 'Plan first'].join(' · ');
     return DropdownMenu(
       side: .top,
-      items: [
-        const MenuLabel(child: Text('Who decides')),
-        for (final m in ApprovalMode.values)
-          MenuItem(
-            selected: mode == m,
-            leading: AshlarIcon(iconOf(m), size: 16),
-            onPressed: () => unawaited(vm.setApprovals(m)),
-            child: Tooltip(message: m.description, child: Text(m.label)),
-          ),
-        const MenuSeparator(),
-        MenuCheckboxItem(
-          checked: vm.planFirst,
-          onChanged: (on) => unawaited(vm.setPlanFirst(on)),
-          child: const Tooltip(
-            message: 'Only reads and plans; the work starts when you approve the plan',
-            child: Text('Plan first'),
-          ),
-        ),
-      ],
+      items: itemsFor(vm),
       builder: (context, menu) => Tooltip(
         message: mode.description,
         child: Pressable(
@@ -295,7 +299,7 @@ class _ApprovalsPicker extends StatelessWidget {
   }
 }
 
-/// Developer mode's picker, under the message box: Helmy choosing, or a
+/// The model picker, under the message box: Auto (Helmy routes), or a
 /// connection and one of its models, with its effort and its faster tier.
 /// The choice is the chat's, kept with it.
 class _ModelPicker extends StatelessWidget {
@@ -319,7 +323,7 @@ class _ModelPicker extends StatelessWidget {
             ? null
             : connection?.models.where((m) => m.id == pin!.model).firstOrNull;
         final label = pin == null
-            ? 'Helmy chooses'
+            ? 'Auto'
             : [
                 vm.connectionName(pin.engineId) ?? pin.engineId,
                 if (pin.model case final id?) model?.name ?? modelLabel(id),
@@ -333,7 +337,10 @@ class _ModelPicker extends StatelessWidget {
               selected: pin == null,
               leading: const AshlarIcon(AshlarIconsRoundedStroke.sparkles, size: 16),
               onPressed: () => unawaited(vm.setPin(null)),
-              child: const Text('Let Helmy choose'),
+              child: const Tooltip(
+                message: 'Routes each message by what it needs and how much room each connection has left; each answer says what it chose and why, on hover',
+                child: Text('Auto'),
+              ),
             ),
             const MenuSeparator(),
             if (snap.connectionState != .done)
@@ -379,6 +386,14 @@ class _ModelPicker extends StatelessWidget {
                         ],
                         child: Text(x.name),
                       ),
+            if (!words) ...[
+              const MenuSeparator(),
+              MenuSub(
+                leading: AshlarIcon(_ApprovalsPicker.iconOf(vm.approvals), size: 16),
+                items: _ApprovalsPicker.itemsFor(vm),
+                child: Text('Approvals: ${vm.approvals.label}'),
+              ),
+            ],
             if (pin != null && (model?.efforts.isNotEmpty ?? false)) ...[
               const MenuSeparator(),
               MenuSub(

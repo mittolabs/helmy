@@ -207,16 +207,14 @@ void main() {
 
   Future<(ConversationRepositoryEngines, Session)> make(
     List<_Engine> engines,
-    UsageMeter meter, {
-    bool developer = false,
-  }) async {
+    UsageMeter meter,
+  ) async {
     final repo = ConversationRepositoryEngines(
       engines: EngineRegistry(engines),
       router: HeadroomRouter(meter),
       meter: meter,
       storage: storage,
       sessions: sessions,
-      developerMode: () => developer,
     );
     final s = (await sessions.create(cwd: root.path) as Ok).value as Session;
     repo.of(s.id).loaded = true;
@@ -266,7 +264,7 @@ void main() {
     final meter = UsageMeter();
     final claude = _Engine('claude', 'Claude Code', const [_sonnet, _opus]);
     final codex = _Engine('codex', 'Codex', const [_astra, _astraMini]);
-    final (repo, s) = await make([claude, codex], meter, developer: true);
+    final (repo, s) = await make([claude, codex], meter);
     addTearDown(repo.dispose);
     await sessions.save(
       s.copyWith(
@@ -307,7 +305,7 @@ void main() {
     final meter = UsageMeter();
     final claude = _Engine('claude', 'Claude Code', const [_opus]);
     final codex = _Engine('codex', 'Codex', const [_astra]);
-    final (repo, s) = await make([claude, codex], meter, developer: true);
+    final (repo, s) = await make([claude, codex], meter);
     addTearDown(repo.dispose);
     await sessions.save(
       s.copyWith(
@@ -354,14 +352,13 @@ void main() {
       WidgetTester tester,
       List<_Engine> engines,
       UsageMeter meter, {
-      bool developer = false,
       EnginePin? pin,
     }) async {
       late ConversationRepositoryEngines repo;
       late ChatViewModel vm;
       late Session s;
       await tester.runAsync(() async {
-        (repo, s) = await make(engines, meter, developer: developer);
+        (repo, s) = await make(engines, meter);
         if (pin != null) await sessions.save(s.copyWith(pin: pin));
         repo.of(s.id).items.addAll([
           UserMessage('change the code'),
@@ -452,7 +449,6 @@ void main() {
         tester,
         [claude, codex],
         meter,
-        developer: true,
         pin: const EnginePin(engineId: 'codex', model: 'gpt-6-astra'),
       );
       expect(find.text('Continue with Claude Code (Opus 5.5)'), findsOneWidget);

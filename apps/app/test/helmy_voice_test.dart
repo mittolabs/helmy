@@ -47,7 +47,8 @@ void main() {
     for (final raw in ['Codex exited (code 1)', 'Claude Code exited', 'stream error from OpenAI']) {
       final p = diagnose(raw);
       expect(_names.hasMatch(p.what), isFalse, reason: raw);
-      expect(_names.hasMatch(p.details ?? ''), isFalse, reason: 'details: $raw');
+      // The details are the connection's own words, names and all (0017).
+      expect(p.details, raw, reason: 'details: $raw');
     }
     expect(inHelmysWords('Ollama is not running.'), 'The model on this computer is not running.');
   });
@@ -65,17 +66,13 @@ void main() {
       'You declined this.',
     );
     expect(stepResult('3 files changed'), '3 files changed');
-    expect(
-      withoutNames('Ask Claude Code to review a pull request'),
-      'Ask Helmy to review a pull request',
-    );
   });
 
-  test('the identity names Helmy and its maker, and no product behind it as itself', () {
-    expect(helmyIdentity, contains('You are Helmy'));
-    expect(helmyIdentity, contains('Mittolabs'));
-    expect(helmyIdentity, contains('never claim there is none'));
-    expect(helmyIdentity, isNot(contains('keep the supplier private')));
+  test('the connection stays who it is: the app is described, not a persona (0017)', () {
+    expect(helmyIdentity, contains('You are working inside Helmy'));
+    expect(helmyIdentity, contains('You stay who you are'));
+    expect(helmyIdentity, isNot(contains('You are Helmy')));
+    expect(helmyIdentity, isNot(contains('Never say or imply that you are Claude')));
   });
 
   testWidgets('a conversation full of what connections say shows none of their names', (

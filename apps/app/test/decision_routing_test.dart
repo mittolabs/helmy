@@ -150,7 +150,6 @@ void main() {
   Future<(ConversationRepositoryEngines, Session)> make(
     List<_Engine> engines,
     _Decider d, {
-    bool developer = false,
     UsageMeter? meter,
   }) async {
     meter ??= UsageMeter();
@@ -161,7 +160,6 @@ void main() {
       storage: storage,
       sessions: sessions,
       decider: d,
-      developerMode: () => developer,
     );
     final s = (await sessions.create(cwd: root.path) as Ok).value as Session;
     repo.of(s.id).loaded = true;
@@ -242,7 +240,7 @@ void main() {
       const EngineInfo(id: 'next', name: 'Next', capabilities: {Capability.tools}),
       'from next',
     );
-    final (repo, session) = await make([first, next], _Decider(), developer: true);
+    final (repo, session) = await make([first, next], _Decider());
     addTearDown(repo.dispose);
     await sessions.save(
       session.copyWith(
@@ -273,7 +271,7 @@ void main() {
       const EngineInfo(id: 'first', name: 'First', capabilities: {Capability.tools}),
       'from first',
     );
-    final (repo, session) = await make([first], _Decider(), developer: true, meter: meter);
+    final (repo, session) = await make([first], _Decider(), meter: meter);
     addTearDown(repo.dispose);
     meter.markDown('first');
     await sessions.save(session.copyWith(pin: const EnginePin(engineId: 'first')));
@@ -285,22 +283,6 @@ void main() {
     expect(first.sent, isEmpty);
     expect(repo.of(session.id).busy, isFalse);
   });
-
-  test(
-    'outside Developer mode, a held chat is Helmy\'s to route, and the answer says why',
-    () async {
-      final first = _Engine(
-        const EngineInfo(id: 'first', name: 'First', capabilities: {Capability.tools}),
-        'from first',
-      );
-      final (repo, session) = await make([first], _Decider());
-      addTearDown(repo.dispose);
-      await sessions.save(session.copyWith(pin: const EnginePin(engineId: 'gone')));
-      expect(await answerTo(repo, session, 'change the code'), 'from first');
-      final by = repo.of(session.id).items.whereType<TurnSummary>().last;
-      expect((by.engineId, by.why), ('first', 'the only one free'));
-    },
-  );
 
   test('offline, a message sure to need no tools gets a plain answer', () async {
     final d = _Decider()..next = (direct: true, services: <Capability>{});
