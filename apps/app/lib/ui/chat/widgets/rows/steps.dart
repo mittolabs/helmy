@@ -61,6 +61,46 @@ String stepsSummary(List<ToolCall> calls) {
   return '${labels.first}, ${labels.skip(1).take(labels.length - 2).map(lower).join(', ')} and ${lower(labels.last)}';
 }
 
+/// A finished answer's work as one line, "Worked for 2m 14s · read 12
+/// files, ran 4 commands, edited 3 files", that opens to all of it.
+class _WorkedFor extends StatelessWidget {
+  const _WorkedFor(this.fold, {required this.open, required this.vm});
+  final WorkFold fold;
+  final bool open;
+  final ChatViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AshlarTheme.of(context);
+    final c = t.colors;
+    return Pressable(
+      onPressed: () => vm.toggleWork(fold.start),
+      semanticLabel: '${fold.line}. ${open ? 'Hide' : 'Show'} the work',
+      builder: (context, state) => Padding(
+        padding: const .symmetric(vertical: 3),
+        child: Row(
+          spacing: 8,
+          children: [
+            AshlarIcon(
+              open ? AshlarIconsRoundedStroke.chevronDown : AshlarIconsRoundedStroke.chevronRight,
+              size: 14,
+              color: c.mutedForeground,
+            ),
+            Flexible(
+              child: Text(
+                fold.line,
+                maxLines: 1,
+                overflow: .ellipsis,
+                style: t.text.sm.copyWith(color: state.hovered ? c.foreground : c.mutedForeground),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Several steps in a row as one quiet line that opens to each of them.
 class _StepGroup extends StatelessWidget {
   const new(this.steps, this.vm);

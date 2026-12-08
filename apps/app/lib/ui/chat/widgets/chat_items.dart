@@ -8,6 +8,7 @@ import '../../../domain/activity_words.dart';
 import '../../../domain/folder_move.dart';
 import '../../../domain/goal.dart';
 import '../../../domain/next_part.dart';
+import '../../../domain/work_fold.dart';
 
 import 'dart:io';
 
@@ -69,7 +70,9 @@ typedef ChatRow = ({Object id, bool anchor, Widget child});
 
 /// The conversation as rows. A tool's approval is drawn on the tool's own step,
 /// so an approval with a step to go on gets no row of its own.
-List<ChatRow> buildRows(ChatViewModel vm) {
+/// [stepsOpen]: the person's setting to see steps open, which opens each
+/// answer's folded work too.
+List<ChatRow> buildRows(ChatViewModel vm, {bool stepsOpen = false}) {
   final items = vm.items;
   final promptsByTool = {
     for (final p in items.whereType<PermissionPrompt>())
@@ -91,12 +94,29 @@ List<ChatRow> buildRows(ChatViewModel vm) {
     run.clear();
   }
 
+  // Each finished answer's work, folded into one line above its last words.
+  final folds = workFolds(items);
+  var foldedUntil = -1;
+
   // In a turn a chat app began (a move in a game): it plays out in the app,
   // so only what needs the person shows here.
   var inApp = false;
   for (final (i, item) in items.indexed) {
     // A side chat shows from where it began; what came before it knows.
     if (i < vm.firstShown) continue;
+    if (folds[i] case final fold? when !inApp) {
+      flush();
+      // The setting says how it starts; a press turns it the other way.
+      final open = stepsOpen != vm.openWork.contains(i);
+      rows.add((id: 'w$i', anchor: false, child: _WorkedFor(fold, open: open, vm: vm)));
+      if (!open) foldedUntil = fold.end;
+    }
+    // Inside a closed fold: its steps and passing words stay folded; what
+    // the answer made (pictures, plans) still shows.
+    if (i < foldedUntil &&
+        (item is ToolCall || item is AssistantText || item is PermissionPrompt)) {
+      continue;
+    }
     if (item is UserMessage) inApp = fromApp(item.from);
     if (inApp) {
       final needed = switch (item) {

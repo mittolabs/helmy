@@ -445,7 +445,10 @@ class _ChatState extends State<_Chat> with _TakesPage {
       builder: (context, _) {
         final session = vm.session;
         if (session == null) return const Center(child: Spinner(size: 20));
-        final rows = buildRows(vm);
+        final rows = buildRows(
+          vm,
+          stepsOpen: context.read<SettingsRepository>().settings.stepsOpen,
+        );
         return Column(
           crossAxisAlignment: .stretch,
           children: [

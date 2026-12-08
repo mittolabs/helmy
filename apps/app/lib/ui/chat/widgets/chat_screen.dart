@@ -687,7 +687,10 @@ class _ChatScreenState extends State<ChatScreen> {
             if (session == null) {
               return const Center(child: Text('This chat no longer exists.'));
             }
-            final rows = buildRows(vm);
+            final rows = buildRows(
+              vm,
+              stepsOpen: context.read<SettingsRepository>().settings.stepsOpen,
+            );
             return DropTarget(
               onDragDone: (detail) => vm.attach(detail.files.map((f) => f.path)),
               child: _SidePanels(
