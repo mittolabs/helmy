@@ -305,19 +305,33 @@ class _ComputersState extends State<_Computers> {
           _Row(
             title: c.pairing?.name ?? 'A computer',
             description: c.pairing == null ? 'Its link no longer reads.' : _state(c.link),
-            control: Button(
-              variant: .ghost,
-              size: .sm,
-              semanticLabel: 'Remove ${c.pairing?.name ?? 'this computer'}',
-              onPressed: () => widget.vm.update(
-                s.copyWith(
-                  computers: [
-                    for (final x in s.computers)
-                      if (x != c.link) x,
-                  ],
+            control: Row(
+              mainAxisSize: .min,
+              spacing: 4,
+              children: [
+                // Its chats in this window: to start or steer work there.
+                if (_reached[c.link] != null)
+                  Button(
+                    variant: .outline,
+                    size: .sm,
+                    onPressed: () => context.go('/computer/${paired.indexOf(c)}'),
+                    child: const Text('Open'),
+                  ),
+                Button(
+                  variant: .ghost,
+                  size: .sm,
+                  semanticLabel: 'Remove ${c.pairing?.name ?? 'this computer'}',
+                  onPressed: () => widget.vm.update(
+                    s.copyWith(
+                      computers: [
+                        for (final x in s.computers)
+                          if (x != c.link) x,
+                      ],
+                    ),
+                  ),
+                  child: const Text('Remove'),
                 ),
-              ),
-              child: const Text('Remove'),
+              ],
             ),
           ),
         if (paired.isNotEmpty)

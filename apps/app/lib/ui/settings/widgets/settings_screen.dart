@@ -77,6 +77,8 @@ import '../../../domain/models/tool_server.dart';
 import '../../../utils/paths.dart';
 import '../../../data/services/machine_load.dart';
 
+import 'package:go_router/go_router.dart';
+
 part 'pages/add_account.dart';
 part 'pages/add_connection.dart';
 part 'pages/add_agent.dart';
