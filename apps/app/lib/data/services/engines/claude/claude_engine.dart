@@ -268,6 +268,18 @@ class ClaudeEngine implements AgentEngine {
     '',
   ];
 
+  /// The settings a chat's Claude Code starts with: its faster tier, and its
+  /// sandbox, where commands run fenced in and go ahead without asking. Null
+  /// for none. Claude Code has no sandbox on Windows.
+  static Map<String, Object?>? claudeSettings({bool fast = false, bool sandbox = false}) {
+    final on = sandbox && !Platform.isWindows;
+    if (!fast && !on) return null;
+    return {
+      if (fast) 'fastMode': true,
+      if (on) 'sandbox': {'enabled': true, 'autoAllowBashIfSandboxed': true},
+    };
+  }
+
   /// The model a one-shot question is asked of.
   static const askModel = 'haiku';
 
@@ -352,7 +364,7 @@ class ClaudeEngine implements AgentEngine {
       model: launch.model,
       effort: launch.effort,
       // Its faster tier is a setting, the one /fast turns on.
-      settings: launch.fast ? const {'fastMode': true} : null,
+      settings: claudeSettings(fast: launch.fast, sandbox: launch.sandbox),
     );
     return _ClaudeRun(process, ClaudeReducer(items), launch.resumeId);
   }

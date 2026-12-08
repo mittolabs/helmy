@@ -23,6 +23,9 @@ class const EngineLaunch({
   final String? model,
   final String? effort,
   final bool fast = false,
+
+  /// Commands run in the connection's own sandbox, without asking.
+  final bool sandbox = false,
 });
 
 /// State an engine reports alongside the items it writes.

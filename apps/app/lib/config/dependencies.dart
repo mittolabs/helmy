@@ -278,6 +278,7 @@ List<SingleChildWidget> providers(Loaded loaded) => [
         log: context.read(),
         lessons: context.read<LessonRepository>(),
         ownCopies: (repo) => loaded.settings.settings.ownCopiesIn(repo),
+        sandbox: () => loaded.settings.settings.sandboxCommands,
         decider: Decider(model: () => loaded.settings.settings.ollamaModel),
       )..skills = context.read<SkillStore>();
       // Known from launch, and again whenever connections are turned on or off.

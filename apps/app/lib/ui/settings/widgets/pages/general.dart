@@ -74,6 +74,20 @@ class _General extends StatelessWidget {
           ),
         ),
         _Row(
+          title: 'Sandbox commands',
+          description: Desktop.current == .windows
+              ? "Claude Code has no sandbox on Windows, so this does nothing here yet. Codex's "
+                    'own sandbox is on at Ask me and Allow edits.'
+              : "Claude Code's commands run fenced in to the chat's folders and go ahead without "
+                    "asking; what needs more is still asked. Codex's own sandbox is on at Ask me "
+                    'and Allow edits either way. Takes effect in new chats and after a restart.',
+          control: Switch(
+            value: s.sandboxCommands,
+            semanticLabel: 'Sandbox commands',
+            onChanged: (v) => vm.update(s.copyWith(sandboxCommands: v)),
+          ),
+        ),
+        _Row(
           title: 'Resume chats after restart',
           description: s.carryOnAfterRestart
               ? 'Chats at work when Helmy closed (quit, an update, a crash) pick up where they '
