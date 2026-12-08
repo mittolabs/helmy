@@ -45,7 +45,7 @@ void main() {
     }
     expect(missing, isEmpty, reason: 'add each to settingsIndex');
     String name(SettingsSection s) => s.name;
-    expect(searchSettings('developer mode', name).first.title, 'Developer mode');
+    expect(searchSettings('stay awake', name).first.title, 'Stay awake while working');
   });
 
   testWidgets('results in place of the sections; ↓ shows the next; Enter goes there', (

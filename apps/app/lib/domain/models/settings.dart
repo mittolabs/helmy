@@ -436,10 +436,6 @@ class const AppSettings({
   /// waiting its turn; ⇧⌘Enter does the other.
   final bool steerByDefault = false,
 
-  /// Developer mode: each chat can be held to a connection and model of
-  /// your choosing, with its effort and speed, and to who decides what its
-  /// agent asks to do. Every choice starts as Helmy's. On unless turned off.
-  final bool developerMode = true,
   final ClockFormat clock = .system,
 
   /// Accounts added beside the usual Claude Code and Codex ones.
@@ -619,7 +615,6 @@ class const AppSettings({
     bool? keepWithPr,
     String? namingNote,
     bool? steerByDefault,
-    bool? developerMode,
     bool? formatAsYouType,
     Map<String, String>? keys,
     String? commitStyle,
@@ -707,7 +702,6 @@ class const AppSettings({
     keepWithPr: keepWithPr ?? this.keepWithPr,
     namingNote: namingNote ?? this.namingNote,
     steerByDefault: steerByDefault ?? this.steerByDefault,
-    developerMode: developerMode ?? this.developerMode,
     formatAsYouType: formatAsYouType ?? this.formatAsYouType,
     keys: keys ?? this.keys,
     commitStyle: commitStyle ?? this.commitStyle,
@@ -798,10 +792,6 @@ class const AppSettings({
     'keepWithPr': keepWithPr,
     'namingNote': namingNote,
     'steerByDefault': steerByDefault,
-    // A key of its own since it is on by default (0.21): earlier builds saved
-    // 'developerMode' false for everyone, which is left unread, so each person
-    // is switched over once, and their own choice is kept from then on.
-    'developer': developerMode,
     'formatAsYouType': formatAsYouType,
     'keys': keys,
     'commitStyle': commitStyle,
@@ -886,7 +876,6 @@ class const AppSettings({
     keepWithPr: json['keepWithPr'] as bool? ?? true,
     namingNote: json['namingNote'] as String? ?? '',
     steerByDefault: json['steerByDefault'] as bool? ?? false,
-    developerMode: json['developer'] as bool? ?? true,
     formatAsYouType: json['formatAsYouType'] as bool? ?? true,
     keys: {for (final e in ((json['keys'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
     commitStyle: json['commitStyle'] as String? ?? 'repository',

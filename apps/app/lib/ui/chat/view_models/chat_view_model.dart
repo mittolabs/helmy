@@ -495,14 +495,11 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
   /// How full the context is, as the engine that answered last reported.
   ContextUse? get context => _c.context;
 
-  // Developer mode: the chat held to a connection and model of your
-  // choosing, the way other coding apps let you pick.
+  // The chat held to a connection and model of your choosing, or Auto.
 
-  bool get developerMode => _settings?.settings.developerMode ?? false;
-
-  /// The connection and model this chat is held to; null while Helmy chooses
-  /// (and always, outside Developer mode).
-  EnginePin? get pin => developerMode ? session?.pin : null;
+  /// The connection and model this chat is held to; null on Auto, where
+  /// Helmy routes each message.
+  EnginePin? get pin => session?.pin;
 
   /// Holds this chat to [pin], or lets Helmy choose again with null.
   Future<void> setPin(EnginePin? pin) async {
@@ -1816,8 +1813,8 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
       _goal(session!, paused ? const GoalPause() : const GoalResume());
   Future<void> clearGoal() => _goal(session!, const GoalClear());
 
-  /// Who decides what this chat's agent asks to do (Developer mode).
-  ApprovalMode get approvals => developerMode ? session?.approvals ?? .helmy : .helmy;
+  /// Who decides what this chat's agent asks to do.
+  ApprovalMode get approvals => session?.approvals ?? .helmy;
 
   Future<void> setApprovals(ApprovalMode mode) async {
     final s = session;
@@ -1826,8 +1823,8 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
     notifyListeners();
   }
 
-  /// The chat only reads and plans until its plan is approved (Developer
-  /// mode); approving it lets the work go ahead.
+  /// The chat only reads and plans until its plan is approved; approving it
+  /// lets the work go ahead.
   bool get planFirst => session?.level == .readOnly;
 
   Future<void> setPlanFirst(bool on) async {
@@ -1835,7 +1832,7 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
     notifyListeners();
   }
 
-  /// The connections' own sessions this chat has run on (Developer mode),
+  /// The connections' own sessions this chat has run on,
   /// by connection: the id each one resumes.
   List<({String engineId, String id})> get engineSessions => [
     for (final e in session?.threads.entries ?? const <MapEntry<String, EngineThread>>[])

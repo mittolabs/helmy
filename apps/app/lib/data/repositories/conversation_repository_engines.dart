@@ -105,10 +105,8 @@ class ConversationRepositoryEngines extends ConversationRepository {
     this._log,
     this._lessons,
     bool Function(String repo)? ownCopies,
-    bool Function()? developerMode,
     this.holdMargin = const Duration(seconds: 30),
   }) : _ownCopies = ownCopies ?? ((_) => false),
-       _developerMode = developerMode ?? (() => false),
        _enabled = enabled ?? ((_) => true),
        _rules = rules ?? (() => const []);
 
@@ -233,11 +231,8 @@ class ConversationRepositoryEngines extends ConversationRepository {
   /// Engines the user turned off in settings are never chosen.
   final bool Function(String engineId) _enabled;
 
-  /// Developer mode: a chat held to a connection and model goes there.
-  final bool Function() _developerMode;
-
-  /// The connection and model [session] is held to, while Developer mode is on.
-  EnginePin? _pinOf(Session session) => _developerMode() ? session.pin : null;
+  /// The connection and model [session] is held to; null on Auto.
+  EnginePin? _pinOf(Session session) => session.pin;
 
   /// How each run was started (its pin), to start it afresh when that changes.
   final Map<String, EnginePin?> _launchedWith = {};
@@ -533,7 +528,7 @@ class ConversationRepositoryEngines extends ConversationRepository {
             ? 'carried on: the one you chose was at its limit'
             : 'carried on: the one you chose was nearly at its limit';
       } else if (pin != null) {
-        // Held to one connection (Developer mode): there, or said why not.
+        // Held to one connection: there, or said why not.
         if (await _pinnedUnavailable(pin) case final why?) {
           c
             ..busy = false
@@ -1478,10 +1473,9 @@ class ConversationRepositoryEngines extends ConversationRepository {
         }
         continue;
       }
-      // Developer mode's choice for the chat (Helmy decides without it):
-      // everything goes ahead, or only what looks does and the rest is the
-      // person's.
-      switch (_developerMode() ? session.approvals : ApprovalMode.helmy) {
+      // The chat's choice: everything goes ahead, or only what looks does
+      // and the rest is the person's, or Helmy judges.
+      switch (session.approvals) {
         case .all:
           _settleApproval(sessionId, run, p, (
             verdict: Verdict.allow,

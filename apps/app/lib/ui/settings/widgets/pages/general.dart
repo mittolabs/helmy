@@ -283,22 +283,6 @@ class _General extends StatelessWidget {
             onChanged: (v) => vm.update(s.copyWith(awakeWhileWorking: v)),
           ),
         ),
-        const _Heading('Developer mode'),
-        _Row(
-          title: 'Developer mode',
-          description: s.developerMode
-              ? 'Under the message box, each chat can be held to a connection and model you pick, '
-                    'with its effort and speed; can ask you before every change, or allow '
-                    'everything; and can plan first. Until you pick, Helmy chooses, as it would '
-                    'with this off.'
-              : 'Helmy chooses the connection and model for every message, and decides what to '
-                    'ask you. Turn this on to choose these yourself, chat by chat.',
-          control: Switch(
-            value: s.developerMode,
-            semanticLabel: 'Developer mode',
-            onChanged: (v) => vm.update(s.copyWith(developerMode: v)),
-          ),
-        ),
       ],
     );
   }
