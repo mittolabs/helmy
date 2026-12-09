@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.27.0](https://github.com/mittolabs/helmy/compare/v0.26.0...v0.27.0) (2026-12-09)
+
+
+### Features
+
+* **chat:** /clear starts a fresh session in the same chat ([#113](https://github.com/mittolabs/helmy/issues/113)) ([88fa564](https://github.com/mittolabs/helmy/commit/88fa56408cc814ff884ee91b17d1f38990040572))
+* **chat:** a chat can span other repositories ([#119](https://github.com/mittolabs/helmy/issues/119)) ([f5c694c](https://github.com/mittolabs/helmy/commit/f5c694c20870c76585a37c94af1386282a22988a))
+* **chat:** a control room, not an assistant (0017, phase 1 part 1) ([#106](https://github.com/mittolabs/helmy/issues/106)) ([b7245a4](https://github.com/mittolabs/helmy/commit/b7245a45e8b68639105bddae9565b9f6d073e2a0))
+* **chat:** a finished answer's work folds into one line ([#115](https://github.com/mittolabs/helmy/issues/115)) ([38beb2c](https://github.com/mittolabs/helmy/commit/38beb2ca2f4e3ee1bb00fc3a77f3ec215b7b95c2))
+* **chat:** allow edits by default, and step through approvals with shift+tab ([#107](https://github.com/mittolabs/helmy/issues/107)) ([02186c4](https://github.com/mittolabs/helmy/commit/02186c43ae1a6e3b32cd83ee13d616b9caf2440a))
+* **chat:** auto says in the tray what it chose last, and why ([#108](https://github.com/mittolabs/helmy/issues/108)) ([db6351d](https://github.com/mittolabs/helmy/commit/db6351df9cdec4b50981d5d581a45dbd4bf2125f))
+* **chat:** choose the folder or a new worktree before a chat's first message ([#117](https://github.com/mittolabs/helmy/issues/117)) ([45416ca](https://github.com/mittolabs/helmy/commit/45416cad8ffb53f22bcedae1d5642bdbcfa8c984))
+* **chat:** each answer says what it took and used, and usage shows pace ([#114](https://github.com/mittolabs/helmy/issues/114)) ([12cc2b7](https://github.com/mittolabs/helmy/commit/12cc2b7c9e9122506262832c0f777345dae5fc1f))
+* **chat:** esc stops the agent while it works ([#110](https://github.com/mittolabs/helmy/issues/110)) ([b4bd7c6](https://github.com/mittolabs/helmy/commit/b4bd7c64ff15c2fe1253a7b2a7ae18675a4f9258))
+* **chat:** offer what helmy used to send by itself ([#112](https://github.com/mittolabs/helmy/issues/112)) ([18ee55b](https://github.com/mittolabs/helmy/commit/18ee55b979891edd9b6f76a8ba929ce10fda13f9))
+* **chat:** reply to an answer, and ask about a selection in a side chat ([#116](https://github.com/mittolabs/helmy/issues/116)) ([531a208](https://github.com/mittolabs/helmy/commit/531a208db37f78a6e22addedfe32fc9ea300ee35))
+* **chat:** sandbox commands, in claude code's own sandbox ([#121](https://github.com/mittolabs/helmy/issues/121)) ([7fa2f29](https://github.com/mittolabs/helmy/commit/7fa2f29b54a3eb59270cd7aaccdef0b439a4ce18))
+* **chat:** take up a github issue with #, and keep it on the chat ([#118](https://github.com/mittolabs/helmy/issues/118)) ([1854e3f](https://github.com/mittolabs/helmy/commit/1854e3f805077acd41eb574ce242b27fb8e8bc30))
+* **connect:** move a chat to another of your computers ([#126](https://github.com/mittolabs/helmy/issues/126)) ([a151a97](https://github.com/mittolabs/helmy/commit/a151a97d33928cb8ebb0ce961fec32492c98383a))
+* **connect:** other computers: their room, their chats and their localhost here ([#123](https://github.com/mittolabs/helmy/issues/123)) ([a2f48ba](https://github.com/mittolabs/helmy/commit/a2f48ba1f828f2280e189cfe6847327f26957852))
+* **mascot:** helmy is f1, grown up, with a white face on black glass ([#128](https://github.com/mittolabs/helmy/issues/128)) ([4aae6b9](https://github.com/mittolabs/helmy/commit/4aae6b93aa063d80695e19f9129eafb970f4ecd2))
+* **mascot:** helmy's head is f1's with today's faces, light and dark ([#127](https://github.com/mittolabs/helmy/issues/127)) ([714c9dd](https://github.com/mittolabs/helmy/commit/714c9dd4317cfef65078e96e9d2706e5bc1c9a52))
+* **shell:** choose what each chat row shows ([#122](https://github.com/mittolabs/helmy/issues/122)) ([fc40a58](https://github.com/mittolabs/helmy/commit/fc40a58b48ff91b6d9db31758e8007e9683d5aad))
+
+
+### Bug Fixes
+
+* **chat:** ask a long chat to wrap up once per message, never in a loop ([#104](https://github.com/mittolabs/helmy/issues/104)) ([c065bef](https://github.com/mittolabs/helmy/commit/c065befae43c660915e43d738a11baf1b2f0cbfc))
+* **chat:** away says what happens under the chat's approvals ([#111](https://github.com/mittolabs/helmy/issues/111)) ([ca80941](https://github.com/mittolabs/helmy/commit/ca809411ce5b98812b61b8e261d38367297a40ec))
+* **mascot:** helmy's face is cream, the trim's own color, not white ([#129](https://github.com/mittolabs/helmy/issues/129)) ([ecb66ed](https://github.com/mittolabs/helmy/commit/ecb66edb0cf12eb96dd489650f719a2c9c4b10b2))
+
+
+### Performance Improvements
+
+* **chat:** a chat held to one connection waits on no routing ([#120](https://github.com/mittolabs/helmy/issues/120)) ([9118233](https://github.com/mittolabs/helmy/commit/9118233159219cd7686b8589c28719e1855dc76c))
+* **chat:** log how long a message waits for its route and first word ([#109](https://github.com/mittolabs/helmy/issues/109)) ([723af50](https://github.com/mittolabs/helmy/commit/723af504b2eea49ecd8efa69a2206b91101bb1ad))
+* **routing:** read a message while the person pauses, not on send ([#124](https://github.com/mittolabs/helmy/issues/124)) ([a05fe15](https://github.com/mittolabs/helmy/commit/a05fe1562c5110c06555ac7f63a0861d27a4ae4f))
+
 ## [0.26.0](https://github.com/mittolabs/helmy/compare/v0.25.1...v0.26.0) (2026-11-18)
 
 
