@@ -961,16 +961,16 @@ final class DockFace {
       // macOS's icon grid: an 824-point rounded square, centered.
       let shape = NSBezierPath(
         roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185)
-      (dark ? NSColor.black : NSColor.white).setFill()
+      (dark ? NSColor(white: 17.0 / 255, alpha: 1) : NSColor.white).setFill()
       shape.fill()
       shape.addClip()
-      // Where macOS puts the app icon's head (measured from its own render
-      // of the icon), so the face lands on it exactly; the tile trims the ear
-      // pieces the same way.
-      // On black, the face whose ear pieces are lifted to read against it.
+      // The faces are laid out like the app icon's layer (a 1024 canvas, the
+      // head inside 86% of the tile, centred), so one drawn over the whole
+      // canvas lands on the icon's head exactly. The same head on both tiles;
+      // the dark tile is #111111, not black, so the helmet's edge still shows.
       NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
         head.draw(
-          in: NSRect(x: 18, y: 9, width: 988, height: 988), from: .zero, operation: .sourceOver,
+          in: NSRect(x: 0, y: 0, width: 1024, height: 1024), from: .zero, operation: .sourceOver,
           fraction: 1)
       }
       return true
