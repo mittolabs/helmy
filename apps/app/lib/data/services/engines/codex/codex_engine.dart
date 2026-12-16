@@ -15,6 +15,7 @@ import '../attachments.dart';
 import 'codex_reducer.dart';
 import 'codex_rpc.dart';
 import '../../../../utils/platform.dart';
+import '../../hands/hands_tools.dart';
 import '../../helmy_tools.dart';
 import '../ollama/ollama_doctor.dart';
 import '../../../../domain/models/tool_server.dart';
@@ -567,7 +568,10 @@ class CodexEngine implements AgentEngine {
       // The local engine: Codex's own provider for Ollama, and its model.
       local == null ? const {} : {'modelProvider': 'ollama', 'model': local},
       await tools?.urlFor(launch.sessionId),
-      {for (final s in tools?.servers() ?? const <ToolServer>[]) s.name: s.forCodex},
+      {
+        if (launch.only == null)
+          for (final s in tools?.servers() ?? const <ToolServer>[]) s.name: s.forCodex,
+      },
     );
     run._ready = run._open(launch);
     return run;
@@ -624,6 +628,9 @@ class _CodexRun implements EngineRun {
       });
       _rpc.notify('initialized', {});
       final tools = _toolsUrl;
+      if (launch.only case final only?) {
+        return await _openOnly(launch, only, tools);
+      }
       final settings = {
         'config': {
           // Codex's apps act on the person's accounts (a site created on their
@@ -684,6 +691,43 @@ class _CodexRun implements EngineRun {
       await _rpc.close();
       return null;
     }
+  }
+
+  /// A thread with nothing but Helmy's tools for its session, not kept
+  /// (EngineLaunch.only).
+  Future<String?> _openOnly(EngineLaunch launch, String only, String? tools) async {
+    final result = await _rpc.request('thread/start', {
+      'config': {
+        'features': {
+          for (final f in const [
+            'shell_tool', 'unified_exec', 'apps', 'browser_use', 'computer_use', //
+            'image_generation', 'multi_agent', 'plugins', 'hooks', 'view_image',
+          ])
+            f: false,
+        },
+        'mcp_servers': {
+          if (tools != null)
+            'helmy': {
+              'url': tools,
+              'tools': {
+                for (final t in HandsTools.names) t: {'approval_mode': 'approve'},
+              },
+            },
+        },
+      },
+      'cwd': launch.cwd,
+      'approvalPolicy': 'never',
+      'sandbox': 'read-only',
+      'baseInstructions': only,
+      'ephemeral': true,
+      ..._provider,
+      'model': ?launch.model,
+    });
+    _turnExtras = {'effort': ?launch.effort, if (launch.fast) 'serviceTier': 'priority'};
+    _threadId = (result['thread'] as Map?)?['id'] as String?;
+    status.model = result['model'] as String? ?? launch.model;
+    _changes.add(false);
+    return _threadId;
   }
 
   void _onMessage(Map<String, Object?> m) {

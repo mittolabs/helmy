@@ -175,7 +175,9 @@ GoRouter router(String initialLocation) => GoRouter(
                 ..projectsOf = context.read()
                 ..section =
                     SettingsSection.values.asNameMap()[state.uri.queryParameters['section']] ??
-                    .general,
+                    .general
+                ..target = state.uri.queryParameters['at']
+                ..targetTick = 1,
           // The app's chat list, which Settings opens over: its Archive.
           builder: (vm) => ChangeNotifierProvider<SidebarViewModel?>.value(
             value: SidebarViewModel.current,

@@ -96,6 +96,28 @@ const List<SettingEntry> settingsIndex = [
     section: .general,
     keywords: 'sleep caffeinate awake power energy keep running laptop',
   ),
+  // Hands.
+  (
+    title: 'Use this computer by talking',
+    section: .hands,
+    keywords: 'hands computer use voice talk speak control screen mouse skydive',
+  ),
+  (title: 'Hands shortcut', section: .hands, keywords: 'keys hotkey open anywhere'),
+  (title: 'Speed', section: .hands, keywords: 'fast slow deliberate cursor pointer'),
+  (title: 'Listen when it opens', section: .hands, keywords: 'microphone voice audio talk start'),
+  (title: 'Ask first', section: .hands, keywords: 'approve permission confirm yes voice'),
+  (
+    title: 'Keep Hands chats',
+    section: .hands,
+    keywords: 'history transcript log audit record privacy delete',
+  ),
+  (title: 'Hands model', section: .hands, keywords: 'haiku sonnet codex auto quickest'),
+  (title: 'Hands instructions', section: .hands, keywords: 'custom instructions prefer'),
+  (
+    title: 'What is sent',
+    section: .hands,
+    keywords: 'privacy hands window titles picture speech data',
+  ),
   // Appearance.
   (title: 'Theme', section: .appearance, keywords: 'dark light mode system color scheme'),
   (title: 'Chat list: time', section: .appearance, keywords: 'sidebar chat list row time'),

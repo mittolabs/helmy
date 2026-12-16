@@ -48,6 +48,10 @@ class ClaudeProcess {
     /// Helmy's skills, as a plugin folder (SkillStore.pluginDir).
     String? pluginDir,
     List<String> addDirs = const [],
+
+    /// The whole of its instructions, with no tools but those at [toolsUrl]
+    /// and nothing of the person's setup (EngineLaunch.only).
+    String? only,
   }) async {
     final process = await Process.start(
       binary,
@@ -66,6 +70,14 @@ class ClaudeProcess {
         if (effort != null) ...['--effort', effort],
         if (settings != null) ...['--settings', jsonEncode(settings)],
         if (appendSystemPrompt != null) ...['--append-system-prompt', appendSystemPrompt],
+        if (only != null) ...[
+          '--system-prompt', only, //
+          '--tools', '',
+          '--strict-mcp-config',
+          '--disable-slash-commands',
+          '--no-session-persistence',
+          '--setting-sources', '',
+        ],
         if (pluginDir != null) ...['--plugin-dir', pluginDir],
         for (final d in addDirs) ...['--add-dir', d],
         if (toolsUrl != null || servers.isNotEmpty) ...[

@@ -79,6 +79,13 @@ import '../../../data/services/machine_load.dart';
 
 import 'package:go_router/go_router.dart';
 
+import '../../../data/repositories/hands_repository.dart';
+import '../../../data/services/engines/agent_engine.dart';
+import '../../../data/services/engines/engine_registry.dart';
+import '../../../domain/hands.dart';
+import '../../hands/hands_windows.dart';
+
+import '../../../data/services/hands/hands_log.dart';
 part 'pages/add_account.dart';
 part 'pages/add_connection.dart';
 part 'pages/add_agent.dart';
@@ -88,6 +95,7 @@ part 'pages/archive.dart';
 part 'pages/connections.dart';
 part 'pages/data.dart';
 part 'pages/general.dart';
+part 'pages/hands.dart';
 part 'pages/keyboard.dart';
 part 'pages/memory.dart';
 part 'pages/phone.dart';
@@ -202,6 +210,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                             .keyboard => _Keyboard(vm: vm),
                             .phone => _Phone(vm: vm),
+                            .hands => _HandsPage(vm: vm),
                             .vault => _VaultPage(vm: vm),
                           },
                         );
@@ -391,6 +400,12 @@ const _sections = <SettingsSection, ({String label, IconData icon, double hue, S
     label: 'Phone',
     icon: AshlarIconsRoundedDuotone.smartphone,
     hue: 140.0,
+    group: 'Devices & data',
+  ),
+  .hands: (
+    label: 'Hands',
+    icon: AshlarIconsRoundedDuotone.handClick,
+    hue: 265.0,
     group: 'Devices & data',
   ),
   .vault: (label: 'Vault', icon: AshlarIconsRoundedDuotone.lock, hue: 0.0, group: 'Devices & data'),

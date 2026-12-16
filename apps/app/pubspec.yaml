@@ -69,6 +69,7 @@ dependencies:
   web_socket_channel: ^3.0.3
   web: ^1.1.2
   path: ^1.9.1
+  ffi: ^2.2.0
 dev_dependencies:
   integration_test:
     sdk: flutter
@@ -81,6 +82,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  ffigen: ^23.0.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

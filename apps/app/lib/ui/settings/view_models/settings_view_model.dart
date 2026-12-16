@@ -56,6 +56,7 @@ enum SettingsSection {
   storage,
   keyboard,
   phone,
+  hands,
   vault,
   archive,
   about,

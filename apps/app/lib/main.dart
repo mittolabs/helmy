@@ -27,6 +27,7 @@ import 'ui/core/windows.dart';
 import 'ui/chat/view_models/chat_view_model.dart' show SidePanel;
 import 'ui/core/helmy_look.dart';
 import 'ui/phone/phone_app.dart';
+import 'data/services/hands/hands_screen.dart';
 
 Future<void> main() async {
   // On a phone, Helmy is a remote for Helmy on a Mac: nothing of the desktop
@@ -83,12 +84,15 @@ Future<void> main() async {
   final app = MultiProvider(
     providers: [
       ...providers(loaded),
-      ChangeNotifierProvider.value(value: windows),
+      ChangeNotifierProvider(
+        lazy: false,
+        create: (context) => windows..followHands(context.read<HandsScreen>()),
+      ),
     ],
     child: HelmyWindows.supported
         ? ListenableBuilder(
             listenable: windows,
-            builder: (context, _) => windows.build(HelmyApp(initialLocation: first)),
+            builder: (context, _) => windows.build(context, HelmyApp(initialLocation: first)),
           )
         : HelmyApp(initialLocation: first),
   );

@@ -5,6 +5,9 @@ import '../services/storage_service.dart';
 /// Where a lesson holds: for the person everywhere, or in one project.
 const everywhere = 'me';
 
+/// Where a lesson about using this computer's apps holds: in Hands only.
+const usingApps = 'hands';
+
 /// Something Helmy learned working with the person, to do better next time:
 /// a correction, what worked, a habit of theirs.
 class Lesson {
@@ -21,10 +24,10 @@ class Lesson {
   final String id;
   String text;
 
-  /// [everywhere], or a project's folder.
+  /// [everywhere], [usingApps], or a project's folder.
   String scope;
 
-  /// 'correction', 'worked' or 'habit'.
+  /// 'correction', 'worked', 'habit' or 'meaning'.
   final String kind;
   final DateTime learnedAt;
 
@@ -81,6 +84,12 @@ class LessonRepository extends ChangeNotifier {
     ..._all.where((l) => l.scope == project),
   ];
 
+  /// The lessons for Hands: the person's own, then those about using apps.
+  List<Lesson> get forHands => [
+    ..._all.where((l) => l.scope == everywhere),
+    ..._all.where((l) => l.scope == usingApps),
+  ];
+
   Future<void> add(Lesson l) async {
     _all.add(l);
     await _save();
@@ -107,12 +116,14 @@ class LessonRepository extends ChangeNotifier {
   static String asInstructions(List<Lesson> lessons) {
     if (lessons.isEmpty) return '';
     final me = lessons.where((l) => l.scope == everywhere).toList();
-    final here = lessons.where((l) => l.scope != everywhere).toList();
+    final apps = lessons.where((l) => l.scope == usingApps).toList();
+    final here = lessons.where((l) => l.scope != everywhere && l.scope != usingApps).toList();
     return [
       '## What you have learned working with this person',
       '',
       'From earlier chats. Follow these unless they say otherwise now.',
       if (me.isNotEmpty) ...['', 'Everywhere:', for (final l in me) '- ${l.text}'],
+      if (apps.isNotEmpty) ...['', 'Using apps:', for (final l in apps) '- ${l.text}'],
       if (here.isNotEmpty) ...['', 'In this project:', for (final l in here) '- ${l.text}'],
     ].join('\n');
   }

@@ -9,6 +9,7 @@ import 'chat_app_tools.dart';
 import 'vault_tools.dart';
 import 'agent_tools.dart';
 import 'devices.dart';
+import 'hands/hands_tools.dart';
 import 'mac/mac_tools.dart';
 import '../../utils/image_size.dart';
 import '../../domain/device_outline.dart';
@@ -47,6 +48,12 @@ class HelmyTools {
   /// What Helmy does on this Mac (keeping it awake, locking it, its sound):
   /// on a Mac only.
   MacTools? mac;
+
+  /// Hands, for its own session and no other: set once it is ready.
+  Future<Map<String, Object?>> Function(String name, Map args)? hands;
+
+  /// The session Hands' agent asks as.
+  static const handsSession = 'hands';
 
   /// Whether a session's agent may use the browser: off in a project that
   /// says so in Settings. Set once settings and sessions are ready.
@@ -158,6 +165,10 @@ class HelmyTools {
           },
         },
         'ping' => {'result': <String, Object?>{}},
+        // Two tools and no more: what it reads at every step is kept small.
+        'tools/list' when session == handsSession => {
+          'result': {'tools': HandsTools.list},
+        },
         'tools/list' => {
           'result': {
             'tools': [
@@ -201,6 +212,13 @@ class HelmyTools {
       'isError': error,
     };
     final name = '${params['name']}';
+    if (session == handsSession || HandsTools.names.contains(name)) {
+      final does = hands;
+      if (session != handsSession || does == null || !HandsTools.names.contains(name)) {
+        return says('No such tool.', error: true);
+      }
+      return does(name, (params['arguments'] as Map?) ?? const {});
+    }
     if (BrowserTools.names.contains(name) && _browser != null) {
       if (!browserAllowed(session)) {
         return says(

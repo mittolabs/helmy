@@ -1,5 +1,10 @@
 import 'dart:async';
 
+import 'package:provider/provider.dart';
+
+import '../../../data/repositories/hands_repository.dart';
+import '../../hands/hands_windows.dart';
+
 import 'package:ashlar_icons/ashlar_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
@@ -20,6 +25,7 @@ Future<void> showPalette(BuildContext context, SidebarViewModel vm) async {
   final index = await vm.searchIndex();
   if (!context.mounted) return;
   final router = GoRouter.of(context);
+  final hands = context.read<HandsRepository?>();
   // The session open now, for the actions that act on it.
   final openId =
       router.state.uri.pathSegments.length == 2 && router.state.uri.pathSegments[0] == 's'
@@ -87,6 +93,23 @@ Future<void> showPalette(BuildContext context, SidebarViewModel vm) async {
           leading: const AshlarIcon(AshlarIconsRoundedStroke.gitPullRequest, size: 16),
           onSelected: () => router.go('/pulls'),
         ),
+        if (Desktop.current == Desktop.mac)
+          CommandItem(
+            'Hands',
+            description: 'Use this computer by talking or typing',
+            keywords: const ['voice', 'computer', 'control', 'screen'],
+            leading: const AshlarIcon(AshlarIconsRoundedStroke.handClick, size: 16),
+            shortcut: handsKeyOf(vm.settings.handsKey).label,
+            onSelected: () => unawaited(hands?.open()),
+          ),
+        if (Desktop.current == Desktop.mac)
+          CommandItem(
+            'Hands history',
+            description: 'What was said and done in past Hands chats',
+            keywords: const ['transcript', 'log', 'audit'],
+            leading: const AshlarIcon(AshlarIconsRoundedStroke.handClick, size: 16),
+            onSelected: () => openSettings(router, SettingsSection.hands, 'Keep Hands chats'),
+          ),
         CommandItem(
           'Settings',
           leading: const AshlarIcon(AshlarIconsRoundedStroke.settings, size: 16),

@@ -8,6 +8,13 @@ import '../data/services/engines/acp/acp_engine.dart';
 import 'dart:async';
 import 'dart:io';
 
+import '../data/repositories/hands_repository.dart';
+import '../data/services/hands/hands_log.dart';
+import '../data/services/hands/hands_screen.dart';
+import '../data/services/hands/mac/mac_hands.dart';
+import '../utils/format.dart';
+import '../ui/core/key_bindings.dart';
+import '../ui/hands/hands_windows.dart';
 import '../data/services/mac/mac_actions.dart';
 import '../data/services/mac/mac_control.dart';
 import '../data/services/mac/mac_tools.dart';
@@ -47,7 +54,6 @@ import '../data/services/history_import.dart';
 import '../data/services/turn_log.dart';
 import '../data/services/pull_requests.dart';
 import '../data/services/window_snapshots.dart';
-import '../utils/format.dart';
 import '../data/services/sim_input.dart';
 import '../data/services/engines/claude/claude_engine.dart';
 import '../data/services/engines/codex/codex_engine.dart';
@@ -75,6 +81,7 @@ import '../data/repositories/project_repository.dart';
 import '../data/services/webhooks.dart';
 import '../data/repositories/stash_repository.dart';
 import '../data/repositories/lesson_repository.dart';
+import '../data/services/learner.dart';
 import '../data/services/approvals.dart';
 import '../domain/models/chat_item.dart';
 import '../data/services/helmy_run.dart';
@@ -197,6 +204,8 @@ List<SingleChildWidget> providers(Loaded loaded) => [
         MacControl(ChannelMacNative())
           ..show = (s) => context.read<BrowserHost>().showDevice(s, mac: true),
   ),
+  // What Hands needs of the desktop beside reading and using windows.
+  Provider<HandsScreen>(create: (_) => ChannelHandsScreen(ChannelMacNative())),
   // Helmy's own skills, one folder given to every connection.
   ChangeNotifierProvider(
     create: (_) => SkillStore(skillsRoot ?? '${Directory.systemTemp.path}/helmy-skills')..load(),
@@ -260,6 +269,74 @@ List<SingleChildWidget> providers(Loaded loaded) => [
       margin: () => loaded.settings.settings.switching.margin,
       bestAt: (kind) => loaded.settings.settings.bestFor(kind),
     ),
+  ),
+  // Hands: told by voice or typing, an agent using this computer's apps.
+  // Not lazy: its shortcut works from launch.
+  ChangeNotifierProvider(
+    lazy: false,
+    create: (context) {
+      final hands = HandsRepository(
+        engines: context.read(),
+        meter: context.read(),
+        settings: () => loaded.settings.settings,
+        // HELMY_HANDS_PID keeps it to one app, for trying it while developing.
+        lessons: context.read(),
+        learner: Learner(context.read(), context.read(), (id) => loaded.settings.settings.uses(id)),
+        driver: MacHands(only: int.tryParse(Platform.environment['HELMY_HANDS_PID'] ?? '')),
+        screen: context.read(),
+        cwd: () => Directory.systemTemp.path,
+        log: switch (scratchRoot) {
+          final root? => HandsLog(Directory('${Directory(root).parent.path}/hands')),
+          null => null,
+        },
+        names: () => [
+          ...{
+            ...installedApps(),
+            for (final s in loaded.sessions.sessions)
+              if (!isScratch(s.cwd)) ...[
+                folderName(s.repo ?? s.cwd),
+                // The folder it is kept in is often a company's or a client's.
+                folderName(File(s.repo ?? s.cwd).parent.path),
+              ],
+          }.take(160),
+        ],
+      );
+      if (!Platform.isMacOS) return hands;
+      context.read<HelmyTools>().hands = hands.call;
+      var keys = '';
+      void listen() {
+        final b = handsKeyOf(loaded.settings.settings.handsKey);
+        if (b.saved == keys) return;
+        keys = b.saved;
+        final code = MacHands.codeOf(b.key == KeyBinding.space ? 'space' : b.key.keyLabel);
+        unawaited(
+          context.read<HandsScreen>().listenForKeys(
+            code == null
+                ? null
+                : (key: code, mods: [if (b.command) 'cmd', if (b.shift) 'shift', if (b.alt) 'alt']),
+          ),
+        );
+      }
+
+      listen();
+      loaded.settings.addListener(listen);
+      // HELMY_HANDS opens it once Helmy is up, and tells it each of these
+      // (a|b) in turn, for looking at it while developing.
+      if (Platform.environment['HELMY_HANDS'] case final say?) {
+        Timer(const Duration(seconds: 6), () async {
+          await hands.open();
+          for (final s in say.split('|')) {
+            await hands.tell(s);
+            while (hands.busy || hands.state == .paused) {
+              hands.goOn();
+              await Future<void>.delayed(const Duration(milliseconds: 200));
+            }
+            await Future<void>.delayed(const Duration(seconds: 3));
+          }
+        });
+      }
+      return hands;
+    },
   ),
   Provider<MemoryRepository>(create: (context) => MemoryRepositoryEngines(context.read())),
   ChangeNotifierProvider<SessionRepository>.value(value: loaded.sessions),

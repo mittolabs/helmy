@@ -12,6 +12,7 @@ import '../attachments.dart';
 import 'claude_process.dart';
 import 'claude_reducer.dart';
 import '../../../../utils/platform.dart';
+import '../../hands/hands_tools.dart';
 import '../../helmy_tools.dart';
 import '../../../../domain/models/tool_server.dart';
 import '../../../../utils/paths.dart';
@@ -349,6 +350,21 @@ class ClaudeEngine implements AgentEngine {
   Future<EngineRun> start(EngineLaunch launch, List<ChatItem> items) async {
     final binary = await _locator.find('claude');
     if (binary == null) throw StateError((await unavailableReason())!);
+    if (launch.only case final only?) {
+      final process = await ClaudeProcess.start(
+        binary: binary,
+        environment: {...await _locator.environment(), 'CLAUDE_CONFIG_DIR': ?configDir},
+        cwd: launch.cwd,
+        permissionMode: 'default',
+        only: only,
+        toolsUrl: await tools?.urlFor(launch.sessionId),
+        allowedTools: [for (final t in HandsTools.names) 'mcp__helmy__$t'],
+        model: launch.model,
+        effort: launch.effort,
+        settings: claudeSettings(fast: launch.fast),
+      );
+      return _ClaudeRun(process, ClaudeReducer(items), null);
+    }
     final process = await ClaudeProcess.start(
       binary: binary,
       environment: {...await _locator.environment(), 'CLAUDE_CONFIG_DIR': ?configDir},

@@ -57,7 +57,9 @@ class AppDelegate: FlutterAppDelegate {
 
   // A click on the Dock icon brings the hidden window back.
   override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    if !flag { HelmyWindow.main?.makeKeyAndOrderFront(nil) }
+    // The Hands bar counts as a window in sight, and the main one may still
+    // be in the Dock.
+    if !flag || HelmyWindow.main?.isVisible != true { HelmyWindow.show() }
     return true
   }
 
@@ -87,6 +89,7 @@ class AppDelegate: FlutterAppDelegate {
     }
     Notifier.shared.attach(to: engine.binaryMessenger)
     ScreenShare.attach(to: engine.binaryMessenger)
+    Hands.shared.attach(to: engine)
     HelmyWindow.watch(engine: engine)
     // The splash shows until Dart has drawn; then the main window fades in.
     Splash.shared.show(then: {
