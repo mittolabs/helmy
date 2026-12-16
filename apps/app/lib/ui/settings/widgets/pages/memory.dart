@@ -328,13 +328,17 @@ class _Learned extends StatelessWidget {
           lessons.all.isEmpty
               ? 'Nothing yet. When you correct Helmy, or a way of working pays off, it remembers '
                     'it here for next time.'
-              : 'Things Helmy remembers across your chats. Delete any that no longer apply.',
+              : 'Things Helmy remembers across your chats and Hands. Delete any that no longer apply.',
           style: t.text.sm.copyWith(color: c.mutedForeground, height: 1.5),
         ),
         for (final l in lessons.all.reversed)
           _Row(
             title: l.text,
-            description: l.scope == everywhere ? 'All projects' : tildePath(l.scope),
+            description: switch (l.scope) {
+              everywhere => 'All projects, and Hands',
+              usingApps => 'Using apps with Hands',
+              final project => tildePath(project),
+            },
             control: Button(
               variant: .ghost,
               size: .sm,

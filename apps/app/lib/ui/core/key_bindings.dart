@@ -34,6 +34,8 @@ enum AppCommand {
 class KeyBinding {
   const KeyBinding({required this.key, this.command = false, this.shift = false, this.alt = false});
 
+  static const space = LogicalKeyboardKey.space;
+
   final LogicalKeyboardKey key;
   final bool command, shift, alt;
 
@@ -47,7 +49,11 @@ class KeyBinding {
 
   /// As this computer writes it: ⇧⌘N, or Ctrl+Shift+N.
   String get label {
-    final k = key.keyLabel.length == 1 ? key.keyLabel.toUpperCase() : key.keyLabel;
+    final k = key == space
+        ? 'Space'
+        : key.keyLabel.length == 1
+        ? key.keyLabel.toUpperCase()
+        : key.keyLabel;
     return Desktop.current.keys('${alt ? '⌥' : ''}${shift ? '⇧' : ''}${command ? '⌘' : ''}$k');
   }
 

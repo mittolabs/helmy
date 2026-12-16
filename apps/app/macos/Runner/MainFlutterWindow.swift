@@ -20,6 +20,12 @@ import WebKit
 enum HelmyWindow {
   /// The main window, once Flutter has made it.
   static weak var main: NSWindow?
+
+  /// Brings the main window to the front, out of the Dock too.
+  static func show() {
+    if main?.isMiniaturized == true { main?.deminiaturize(nil) }
+    main?.makeKeyAndOrderFront(nil)
+  }
   static var dropTarget: HelmyDropTarget?
 
   /// Watches for the main window, and adopts it as soon as it is made.
@@ -909,6 +915,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     let sessionId = response.notification.request.content.userInfo["sessionId"] as? String
     DispatchQueue.main.async {
       NSApp.activate(ignoringOtherApps: true)
+      HelmyWindow.show()
       if let sessionId { self.channel?.invokeMethod("open", arguments: sessionId) }
     }
     completionHandler()
@@ -1022,15 +1029,39 @@ enum Transcriber {
 /// ("final"), and listening stops.
 final class Dictation {
   static let shared = Dictation()
-  private let engine = AVAudioEngine()
+  private var engine = AVAudioEngine()
   private var request: SFSpeechAudioBufferRecognitionRequest?
   private var task: SFSpeechRecognitionTask?
   private var quiet: Timer?
   private var said = ""
 
+  /// The recognizer of macOS 26 (SpokenWords), where it can be used.
+  private var newer: AnyObject?
+  /// Names the older recognizer should know, beside Helmy's own.
+  private var names: [String] = []
+  /// Each start and stop, so a start still getting ready knows it is over.
+  private var turn = 0
+
+  /// Whether a pause only ends a sentence, and listening goes on (Hands).
+  private var goesOn = false
+  private var tell: (String, Bool) -> Void = Dictation.toChat
+  private var speaking: (Bool) -> Void = { _ in }
+  private static let toChat: (String, Bool) -> Void = { text, last in
+    Notifier.shared.tell("dictation", ["text": text, "final": last])
+  }
+
   /// Starts listening; [done] gets nil, or why it could not.
-  func start(_ done: @escaping (String?) -> Void) {
+  func start(
+    goesOn: Bool = false, names: [String] = [], tell: ((String, Bool) -> Void)? = nil,
+    speaking: @escaping (Bool) -> Void = { _ in },
+    _ done: @escaping (String?) -> Void
+  ) {
     stop()
+    self.goesOn = goesOn
+    self.names = names
+    self.speaking = speaking
+    let mine = turn
+    self.tell = tell ?? Dictation.toChat
     SFSpeechRecognizer.requestAuthorization { status in
       guard status == .authorized else {
         return DispatchQueue.main.async { done("Speech recognition is not allowed for Helmy. Allow it in System Settings, Privacy & Security, Speech Recognition.") }
@@ -1040,10 +1071,112 @@ final class Dictation {
           guard allowed else {
             return done("Helmy may not use the microphone. Allow it in System Settings, Privacy & Security, Microphone.")
           }
-          done(self.listen())
+          self.begin(mine, done)
         }
       }
     }
+  }
+
+  /// With the newer recognizer where it can hear this language, else the older.
+  private func begin(_ mine: Int, _ done: @escaping (String?) -> Void) {
+    guard #available(macOS 26.0, *) else { return done(listen()) }
+    Task { @MainActor in
+      var words: SpokenWords?
+      if let locale = await SpokenWords.ready() { words = await SpokenWords(locale) }
+      // Stopped, or started again, while it got ready.
+      guard mine == self.turn else {
+        words?.stop()
+        return done(nil)
+      }
+      guard let words else { return done(self.listen()) }
+      self.said = ""
+      words.changed = { [weak self] text in
+        guard let self, !text.isEmpty, text != self.said else { return }
+        self.said = text
+        self.tell(text, false)
+        self.waitForQuiet()
+      }
+      if self.goesOn {
+        words.speaking = { [weak self] in self?.speaking($0) }
+        words.ended = { [weak self] text in
+          guard let self, self.newer === words else { return }
+          self.quiet?.invalidate()
+          self.said = ""
+          self.tell(text, true)
+        }
+      }
+      words.failed = { [weak self] _ in
+        guard let self, self.newer === words else { return }
+        // The older one takes over, mid-conversation.
+        words.stop()
+        self.newer = nil
+        self.hushMicrophone()
+        if self.listen() != nil { self.stop() }
+      }
+      self.newer = words
+      let why = self.openMicrophone { words.append($0) }
+      words.filtered = self.filtered
+      if why != nil { self.stop() }
+      done(why)
+    }
+  }
+
+  /// Whether the Mac's own sound is taken out of what the microphone hears.
+  private var filtered = false
+
+  /// Hands listens the whole time, so what the Mac plays is taken out: a
+  /// song's words were once sent on as the person's (2026-12-16).
+  private func openMicrophone(_ take: @escaping (AVAudioPCMBuffer) -> Void) -> String? {
+    if goesOn, open(filtering: true, take) == nil { return nil }
+    return open(filtering: false, take)
+  }
+
+  private func open(filtering: Bool, _ take: @escaping (AVAudioPCMBuffer) -> Void) -> String? {
+    // Made anew: one that filtered, or failed to, keeps its odd format.
+    hushMicrophone()
+    engine = AVAudioEngine()
+    filtered = false
+    let input = engine.inputNode
+    if filtering {
+      do { try input.setVoiceProcessingEnabled(true) } catch { return error.localizedDescription }
+      // Turned up, what is left of the music would be heard again.
+      input.isVoiceProcessingAGCEnabled = false
+      if #available(macOS 14.0, *) {
+        // What plays is turned down as little as macOS allows.
+        input.voiceProcessingOtherAudioDuckingConfiguration = .init(
+          enableAdvancedDucking: false, duckingLevel: .min)
+      }
+    }
+    let format = input.outputFormat(forBus: 0)
+    guard format.channelCount > 0, format.sampleRate > 0 else { return "There is no microphone." }
+    input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+      if let one = Dictation.oneChannel(buffer) { take(one) }
+    }
+    engine.prepare()
+    do { try engine.start() } catch {
+      input.removeTap(onBus: 0)
+      return "The microphone could not be started: \(error.localizedDescription)"
+    }
+    filtered = filtering
+    return nil
+  }
+
+  /// The filter gives a channel for each microphone and more (9 on a MacBook
+  /// Pro), all the same: the first is enough, and recognizers want one.
+  private static func oneChannel(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+    guard buffer.format.channelCount > 2, let from = buffer.floatChannelData else { return buffer }
+    guard let format = AVAudioFormat(standardFormatWithSampleRate: buffer.format.sampleRate, channels: 1),
+          let one = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: buffer.frameLength),
+          let to = one.floatChannelData
+    else { return nil }
+    one.frameLength = buffer.frameLength
+    to[0].update(from: from[0], count: Int(buffer.frameLength))
+    return one
+  }
+
+  private func hushMicrophone() {
+    if engine.isRunning { engine.stop() }
+    engine.inputNode.removeTap(onBus: 0)
   }
 
   private func listen() -> String? {
@@ -1052,32 +1185,26 @@ final class Dictation {
     }
     let request = SFSpeechAudioBufferRecognitionRequest()
     request.shouldReportPartialResults = true
-    request.contextualStrings = ["Helmy", "Mittolabs"]
+    request.contextualStrings = ["Helmy", "Mittolabs"] + names
     if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
     self.request = request
     said = ""
-    let input = engine.inputNode
-    let format = input.outputFormat(forBus: 0)
-    input.removeTap(onBus: 0)
-    input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-      request.append(buffer)
-    }
-    engine.prepare()
-    do { try engine.start() } catch {
-      input.removeTap(onBus: 0)
-      return "The microphone could not be started: \(error.localizedDescription)"
+    if !engine.isRunning, let why = openMicrophone({ [weak self] in self?.request?.append($0) }) {
+      return why
     }
     task = recognizer.recognitionTask(with: request) { [weak self] result, error in
       guard let self else { return }
       DispatchQueue.main.async {
+        // Word of a sentence already ended.
+        guard self.request === request else { return }
         if let result {
           self.said = result.bestTranscription.formattedString
           let last = result.isFinal
-          Notifier.shared.tell("dictation", ["text": self.said, "final": last])
-          if last { self.stop() } else { self.waitForQuiet() }
+          self.tell(self.said, last)
+          if last { self.ended() } else { self.waitForQuiet() }
         } else if error != nil {
-          Notifier.shared.tell("dictation", ["text": self.said, "final": true])
-          self.stop()
+          self.tell(self.said, true)
+          self.ended(afterError: true)
         }
       }
     }
@@ -1087,18 +1214,48 @@ final class Dictation {
   /// A pause after words ends them.
   private func waitForQuiet() {
     quiet?.invalidate()
-    quiet = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
+    // The newer recognizer tells the end of a sentence itself while it goes
+    // on; this is for a room too loud to have silence in it.
+    let wait = goesOn && newer != nil ? 2.5 : 1.5
+    quiet = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { [weak self] _ in
       guard let self, !self.said.isEmpty else { return }
-      Notifier.shared.tell("dictation", ["text": self.said, "final": true])
-      self.stop()
+      if #available(macOS 26.0, *), let words = self.newer as? SpokenWords {
+        return words.settle { [weak self] text in
+          guard let self, self.newer === words else { return }
+          self.said = ""
+          self.tell(text, true)
+          if !self.goesOn { self.stop() }
+        }
+      }
+      self.tell(self.said, true)
+      self.ended()
+    }
+  }
+
+  /// A sentence ended: the next is listened for, or it stops.
+  private func ended(afterError: Bool = false) {
+    guard goesOn else { return stop() }
+    quiet?.invalidate()
+    let old = request
+    request = nil
+    old?.endAudio()
+    task?.cancel()
+    task = nil
+    // Silence for a while is an error to the recognizer: again, not at once.
+    DispatchQueue.main.asyncAfter(deadline: .now() + (afterError ? 0.3 : 0)) { [weak self] in
+      guard let self, self.goesOn, self.request == nil, self.engine.isRunning else { return }
+      if self.listen() != nil { self.stop() }
     }
   }
 
   func stop() {
+    turn += 1
+    goesOn = false
     quiet?.invalidate()
     quiet = nil
-    if engine.isRunning { engine.stop() }
-    engine.inputNode.removeTap(onBus: 0)
+    hushMicrophone()
+    if #available(macOS 26.0, *) { (newer as? SpokenWords)?.stop() }
+    newer = nil
     request?.endAudio()
     task?.cancel()
     request = nil
@@ -1540,7 +1697,11 @@ enum ScreenShare {
         config.height = Int(width * Double(display.height) / Double(display.width))
         config.showsCursor = true
         let image = try await SCScreenshotManager.captureImage(
-          contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: config)
+          contentFilter: SCContentFilter(
+            display: display,
+            // Not Helmy's own bar and drawings: an agent would read them as the app's.
+            excludingWindows: content.windows.filter { Hands.windowNumbers.contains($0.windowID) }),
+          configuration: config)
         let jpeg = NSBitmapImageRep(cgImage: image).representation(
           using: .jpeg, properties: [.compressionFactor: quality])
         DispatchQueue.main.async {

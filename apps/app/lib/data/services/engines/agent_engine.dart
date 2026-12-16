@@ -30,6 +30,11 @@ class const EngineLaunch({
 
   /// Commands run in the connection's own sandbox, without asking.
   final bool sandbox = false,
+
+  /// The whole of its instructions, for a run that is given nothing but
+  /// Helmy's tools for [sessionId] (Hands): none of its own tools, servers,
+  /// skills, settings or memory, and nothing kept after. Null for a chat.
+  final String? only,
 });
 
 /// State an engine reports alongside the items it writes.

@@ -16,8 +16,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../data/repositories/settings_repository.dart';
 import '../../data/services/desktop_service.dart';
+import '../../data/services/hands/hands_screen.dart';
 import '../chat/view_models/chat_view_model.dart';
 import '../chat/widgets/chat_screen.dart' show panelTabBody, panelTabLabel;
+import '../hands/hands_windows.dart';
 import 'ashlar/app.dart';
 import 'ashlar/button.dart';
 import 'ashlar/theme.dart';
@@ -58,8 +60,9 @@ class HelmyWindows extends ChangeNotifier {
 
   /// The windows, for runWidget: the main one with the app in it, then each
   /// tab's.
-  Widget build(Widget app) => ViewCollection(
+  Widget build(BuildContext context, Widget app) => ViewCollection(
     views: [
+      ...handsViews(context, hands),
       Window(controller: main, child: app),
       for (final w in tabs)
         Window(
@@ -75,6 +78,15 @@ class HelmyWindows extends ChangeNotifier {
         ),
     ],
   );
+
+  /// Flutter's views in Hands' bar and drawings, once the desktop makes them.
+  ({int? bar, int? over}) hands = (bar: null, over: null);
+
+  /// Follows those views as they come.
+  void followHands(HandsScreen screen) => screen.views.listen((v) {
+    hands = v;
+    notifyListeners();
+  });
 
   /// Design screens presented in windows of their own, oldest first.
   final List<PresentWindow> presents = [];

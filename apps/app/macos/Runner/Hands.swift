@@ -1,0 +1,300 @@
+import Carbon.HIToolbox
+import Cocoa
+import FlutterMacOS
+
+/// Hands on the Mac, beside what Dart does itself (mac_hands.dart): its bar
+/// and the layer it draws on, both over every app and drawn by Flutter from
+/// the one engine; the keys that reach it from anywhere; and word of the
+/// person using the Mac themselves.
+final class Hands: NSObject {
+  static let shared = Hands()
+  private var channel: FlutterMethodChannel?
+  private weak var engine: FlutterEngine?
+
+  private var bar: HandsPanel?
+  private var over: HandsPanel?
+  private var monitors: [Any] = []
+  private var hotKey: EventHotKeyRef?
+  private var hotKeyHandler: EventHandlerRef?
+  private var solid: [NSRect] = []
+  private var lastEsc = Date.distantPast
+  private var lastPerson = Date.distantPast
+  private var snap: Timer?
+
+  /// Its windows, kept out of the pictures an agent is given.
+  static var windowNumbers: [CGWindowID] {
+    [shared.bar, shared.over].compactMap { $0 }.map { CGWindowID($0.windowNumber) }
+  }
+
+  func attach(to engine: FlutterEngine) {
+    self.engine = engine
+    let ch = FlutterMethodChannel(name: "helmy/hands", binaryMessenger: engine.binaryMessenger)
+    channel = ch
+    ch.setMethodCallHandler { [weak self] call, result in
+      guard let self else { return result(nil) }
+      let a = call.arguments as? [String: Any] ?? [:]
+      switch call.method {
+      case "keys":
+        self.shortcut(key: a["key"] as? Int, mods: a["mods"] as? [String] ?? [])
+        result(nil)
+      case "bar":
+        a["on"] as? Bool == true ? self.showBar() : self.hideBar()
+        result(nil)
+      case "size":
+        self.size(width: a["w"] as? Double ?? 440, height: a["h"] as? Double ?? 56)
+        result(nil)
+      case "away":
+        self.away()
+        result(nil)
+      case "takeKeys":
+        self.bar?.makeKeyAndOrderFront(nil)
+        if let v = self.bar?.flutter { self.bar?.makeFirstResponder(v.view) }
+        result(nil)
+      case "giveKeys":
+        self.bar?.resignKey()
+        result(nil)
+      case "drag":
+        if let e = NSApp.currentEvent { self.bar?.performDrag(with: e) }
+        result(nil)
+      case "over":
+        self.solid = (a["solid"] as? [[Double]] ?? []).map { NSRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
+        self.showOver(a["on"] as? Bool == true)
+        result(nil)
+      case "listen":
+        if a["on"] as? Bool == true {
+          Dictation.shared.start(goesOn: true, names: a["names"] as? [String] ?? [], tell: { [weak self] text, last in
+            self?.channel?.invokeMethod("heard", arguments: ["text": text, "final": last])
+          }, speaking: { [weak self] on in
+            self?.channel?.invokeMethod("speaking", arguments: ["on": on])
+          }) { result($0) }
+        } else {
+          Dictation.shared.stop()
+          result(nil)
+        }
+      case "barBox":
+        guard let bar = self.bar, bar.isVisible, let top = NSScreen.screens.first?.frame.maxY else { return result(nil) }
+        let f = bar.frame
+        result([f.minX, top - f.maxY, f.width, f.height].map { Double($0) })
+      case "aside":
+        self.asideTo = a["to"] as? String
+        self.place(animate: true)
+        result(nil)
+      case "screen":
+        let b = CGDisplayBounds(CGMainDisplayID())
+        result([b.width, b.height])
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  /// Puts Helmy's own window in the Dock and the app behind it back in use,
+  /// so what the person was doing is in front again. A full screen window
+  /// cannot be minimized, and stays.
+  private func away() {
+    guard let main = HelmyWindow.main, main.isVisible, !main.isMiniaturized,
+          !main.styleMask.contains(.fullScreen) else { return }
+    let wasActive = NSApp.isActive
+    // Found before it goes: the Dock's animation takes a moment.
+    let next = wasActive ? Snapshots.windows().first?["pid"] as? Int : nil
+    main.miniaturize(nil)
+    guard let next, let app = NSRunningApplication(processIdentifier: pid_t(next)) else { return }
+    if #available(macOS 14.0, *) {
+      NSApp.yieldActivation(to: app)
+      app.activate()
+    } else {
+      app.activate(options: .activateIgnoringOtherApps)
+    }
+  }
+
+  // Its windows.
+
+  private static var mainScreen: NSScreen? {
+    NSScreen.screens.first {
+      ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) == CGMainDisplayID()
+    } ?? NSScreen.main
+  }
+
+  private func panel(_ frame: NSRect, level: NSWindow.Level) -> HandsPanel? {
+    guard let engine else { return nil }
+    let p = HandsPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    p.level = level
+    p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+    p.isOpaque = false
+    p.backgroundColor = .clear
+    p.hasShadow = false
+    p.hidesOnDeactivate = false
+    p.isReleasedWhenClosed = false
+    let v = FlutterViewController(engine: engine, nibName: nil, bundle: nil)
+    v.backgroundColor = .clear
+    // It is rarely the key window, and still sees the pointer.
+    v.mouseTrackingMode = .always
+    p.flutter = v
+    p.contentViewController = v
+    p.setFrame(frame, display: true)
+    return p
+  }
+
+  private func tellViews() {
+    channel?.invokeMethod("views", arguments: [
+      "bar": bar?.flutter.map { Int($0.viewIdentifier) } as Any,
+      "over": over?.flutter.map { Int($0.viewIdentifier) } as Any,
+    ])
+  }
+
+  private func showBar() {
+    if bar == nil {
+      bar = panel(NSRect(x: 0, y: 0, width: 440, height: 64), level: .statusBar)
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(moved), name: NSWindow.didMoveNotification, object: bar)
+      tellViews()
+    }
+    place()
+    bar?.orderFrontRegardless()
+    watch(true)
+  }
+
+  private func hideBar() {
+    bar?.orderOut(nil)
+    watch(false)
+  }
+
+  /// Which top corner it is kept in: left, center or right.
+  private var corner: String {
+    get { UserDefaults.standard.string(forKey: "helmy.hands.corner") ?? "center" }
+    set { UserDefaults.standard.set(newValue, forKey: "helmy.hands.corner") }
+  }
+
+  private var placing = false
+
+  /// Where the agent moved it, for now: the person's own choice is kept.
+  private var asideTo: String?
+
+  private func place(_ size: NSSize? = nil, animate: Bool = false) {
+    guard let bar, let screen = Hands.mainScreen else { return }
+    let f = screen.visibleFrame, w = size?.width ?? bar.frame.width, h = size?.height ?? bar.frame.height
+    let at = asideTo ?? corner
+    let x = at == "left" ? f.minX + 8 : at == "right" ? f.maxX - w - 8 : f.midX - w / 2
+    placing = true
+    bar.setFrame(NSRect(x: x, y: f.maxY - h - 4, width: w, height: h), display: true, animate: animate)
+    placing = false
+  }
+
+  private func size(width: Double, height: Double) {
+    guard let bar else { return }
+    if abs(bar.frame.width - width) < 1, abs(bar.frame.height - height) < 1 { return }
+    place(NSSize(width: width, height: height))
+  }
+
+  /// Let go of, it goes to the nearest of its three places.
+  @objc private func moved() {
+    if placing { return }
+    snap?.invalidate()
+    snap = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] t in
+      guard NSEvent.pressedMouseButtons == 0 else { return }
+      t.invalidate()
+      guard let self, let bar = self.bar, let screen = Hands.mainScreen else { return }
+      let third = screen.visibleFrame.width / 3, x = bar.frame.midX - screen.visibleFrame.minX
+      self.asideTo = nil
+      self.corner = x < third ? "left" : x > third * 2 ? "right" : "center"
+      self.place(animate: true)
+    }
+  }
+
+  private func showOver(_ on: Bool) {
+    guard on else {
+      over?.orderOut(nil)
+      return
+    }
+    guard let screen = Hands.mainScreen else { return }
+    if over == nil {
+      // Under the bar, over everything else.
+      over = panel(screen.frame, level: NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1))
+      over?.keys = false
+      tellViews()
+    }
+    over?.setFrame(screen.frame, display: true)
+    through()
+    over?.orderFrontRegardless()
+  }
+
+  /// Clicks go through the drawings to the app beneath, but at their x.
+  private func through() {
+    guard let over, let screen = Hands.mainScreen else { return }
+    let m = NSEvent.mouseLocation
+    let p = NSPoint(x: m.x - screen.frame.minX, y: screen.frame.maxY - m.y)
+    over.ignoresMouseEvents = !solid.contains { $0.contains(p) }
+  }
+
+  // The person, and the keys.
+
+  private func watch(_ on: Bool) {
+    monitors.forEach(NSEvent.removeMonitor)
+    monitors = []
+    guard on else { return }
+    let kinds: NSEvent.EventTypeMask = [
+      .mouseMoved, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .scrollWheel, .keyDown,
+    ]
+    if let g = NSEvent.addGlobalMonitorForEvents(matching: kinds, handler: { [weak self] e in self?.saw(e) }) {
+      monitors.append(g)
+    }
+    if let l = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .keyDown], handler: { [weak self] e in
+      if e.type == .mouseMoved { self?.through() } else if e.keyCode == 53 { self?.esc() }
+      return e
+    }) {
+      monitors.append(l)
+    }
+  }
+
+  private func saw(_ e: NSEvent) {
+    if e.type == .mouseMoved { through() }
+    // An agent's own events carry its tag.
+    if e.cgEvent?.getIntegerValueField(.eventSourceUserData) == ScreenShare.agentTag { return }
+    if e.type == .keyDown, e.keyCode == 53 { esc() }
+    // A nudge of the desk is not the person taking over.
+    if e.type == .mouseMoved, abs(e.deltaX) + abs(e.deltaY) < 3 { return }
+    if Date().timeIntervalSince(lastPerson) < 0.1 { return }
+    lastPerson = Date()
+    channel?.invokeMethod("person", arguments: nil)
+  }
+
+  private func esc() {
+    if Date().timeIntervalSince(lastEsc) < 1 {
+      lastEsc = .distantPast
+      channel?.invokeMethod("stop", arguments: nil)
+    } else {
+      lastEsc = Date()
+    }
+  }
+
+  /// The shortcut, in every app: the system's own hot key, so it needs no
+  /// permission and the app in front does not see it.
+  private func shortcut(key: Int?, mods: [String]) {
+    if let hotKey { UnregisterEventHotKey(hotKey) }
+    hotKey = nil
+    guard let key else { return }
+    if hotKeyHandler == nil {
+      var kind = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+      InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+        DispatchQueue.main.async { Hands.shared.channel?.invokeMethod("open", arguments: nil) }
+        return noErr
+      }, 1, &kind, nil, &hotKeyHandler)
+    }
+    var held: UInt32 = 0
+    if mods.contains("cmd") { held |= UInt32(cmdKey) }
+    if mods.contains("shift") { held |= UInt32(shiftKey) }
+    if mods.contains("alt") { held |= UInt32(optionKey) }
+    if mods.contains("ctrl") { held |= UInt32(controlKey) }
+    RegisterEventHotKey(
+      UInt32(key), held, EventHotKeyID(signature: OSType(0x484C_4D48), id: 1), GetApplicationEventTarget(), 0, &hotKey)
+  }
+}
+
+/// A panel over other apps that can take the keyboard without bringing
+/// Helmy forward: the app being used stays the one in front.
+final class HandsPanel: NSPanel {
+  var flutter: FlutterViewController?
+  var keys = true
+  override var canBecomeKey: Bool { keys }
+  override var canBecomeMain: Bool { false }
+}

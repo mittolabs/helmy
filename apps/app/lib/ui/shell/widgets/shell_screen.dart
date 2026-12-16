@@ -40,6 +40,8 @@ import 'tour.dart';
 import '../../core/window_layout.dart';
 import '../../../utils/platform.dart';
 import '../../chat/widgets/player.dart';
+import '../../../data/repositories/hands_repository.dart';
+import '../../hands/hands_windows.dart';
 
 /// The sessions down the side, the open one beside them.
 class ShellScreen extends StatelessWidget {
@@ -210,6 +212,13 @@ class ShellScreen extends StatelessWidget {
                     children: [
                       if (viewModel.notificationsBlocked)
                         _NotificationsBlocked(viewModel: viewModel),
+                      if (Desktop.current == Desktop.mac)
+                        _NavRow(
+                          icon: AshlarIconsRoundedStroke.handClick,
+                          label: 'Hands',
+                          shortcut: handsKeyOf(viewModel.settings.handsKey).label,
+                          onPressed: () => unawaited(context.read<HandsRepository>().open()),
+                        ),
                       _NavRow(
                         icon: AshlarIconsRoundedStroke.settings,
                         label: 'Settings',

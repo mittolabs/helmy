@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../ui/core/window_layout.dart';
+import '../../domain/spoken.dart';
 
 /// System notifications and the dock badge, through the macOS runner
 /// (`MainFlutterWindow.swift`).
@@ -32,8 +33,9 @@ class NotifyService {
       if (call.method == 'about') aboutRequests.value++;
       if (call.method == 'tour') tourRequests.value++;
       if (call.method == 'dictation' && call.arguments is Map) {
+        /*X*/
         final a = call.arguments as Map;
-        dictation.add((text: '${a['text'] ?? ''}', last: a['final'] == true));
+        dictation.add((text: withHelmy('${a['text'] ?? ''}'), last: a['final'] == true));
       }
       if (call.method == 'spoken') spoken.add(call.arguments == true);
       if (call.method == 'quitAsked') quitAsked.value++;

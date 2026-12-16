@@ -1,3 +1,5 @@
+import '../hands.dart';
+
 import 'dart:convert';
 
 import 'engine.dart';
@@ -399,6 +401,25 @@ class const AppSettings({
   /// `KeyBinding.saved` writes it; empty for none.
   final String snapshotKey = '',
 
+  /// Hands: the keys that open it from any app, as `KeyBinding.saved` writes
+  /// them (empty for Helmy's own); how fast it moves; what the person
+  /// asks it to keep to; and the connection and model it runs on, null for
+  /// the quickest here.
+  final String handsKey = '',
+  final HandsSpeed handsSpeed = .balanced,
+
+  /// Whether Hands waits for a yes before it sends, pays or deletes, and past
+  /// half the plan. Off: being told is the yes.
+  final bool handsAsks = false,
+
+  /// Whether Hands listens as soon as it opens.
+  final bool handsListens = true,
+
+  /// Whether Hands chats are kept on this computer, to be read back.
+  final bool handsKeeps = true,
+  final String handsNote = '',
+  final EnginePin? handsPin,
+
   /// A snapshot taken: a sound ('Pop', 'Tink', or '' for none) and a flash.
   final String snapshotSound = 'Pop',
   final bool snapshotFlash = true,
@@ -640,6 +661,13 @@ class const AppSettings({
     bool? rowChanges,
     String? snapshotSound,
     String? snapshotKey,
+    String? handsKey,
+    HandsSpeed? handsSpeed,
+    bool? handsAsks,
+    bool? handsKeeps,
+    bool? handsListens,
+    String? handsNote,
+    EnginePin? Function()? handsPin,
     bool? snapshotFlash,
     double? previewZoom,
     List<String>? browserProfiles,
@@ -731,6 +759,13 @@ class const AppSettings({
     rowChanges: rowChanges ?? this.rowChanges,
     snapshotSound: snapshotSound ?? this.snapshotSound,
     snapshotKey: snapshotKey ?? this.snapshotKey,
+    handsKey: handsKey ?? this.handsKey,
+    handsSpeed: handsSpeed ?? this.handsSpeed,
+    handsAsks: handsAsks ?? this.handsAsks,
+    handsKeeps: handsKeeps ?? this.handsKeeps,
+    handsListens: handsListens ?? this.handsListens,
+    handsNote: handsNote ?? this.handsNote,
+    handsPin: handsPin == null ? this.handsPin : handsPin(),
     snapshotFlash: snapshotFlash ?? this.snapshotFlash,
     previewZoom: previewZoom ?? this.previewZoom,
     browserProfiles: browserProfiles ?? this.browserProfiles,
@@ -825,6 +860,13 @@ class const AppSettings({
     'rowChanges': rowChanges,
     'snapshotSound': snapshotSound,
     'snapshotKey': snapshotKey,
+    'handsKey': handsKey,
+    'handsSpeed': handsSpeed.name,
+    'handsAsks': handsAsks,
+    'handsKeeps': handsKeeps,
+    'handsListens': handsListens,
+    'handsNote': handsNote,
+    'handsPin': handsPin?.toJson(),
     'snapshotFlash': snapshotFlash,
     'previewZoom': previewZoom,
     'browserProfiles': browserProfiles,
@@ -920,6 +962,15 @@ class const AppSettings({
     rowChanges: json['rowChanges'] as bool? ?? true,
     snapshotSound: json['snapshotSound'] as String? ?? 'Pop',
     snapshotKey: json['snapshotKey'] as String? ?? '',
+    handsKey: json['handsKey'] as String? ?? '',
+    handsSpeed: HandsSpeed.values.asNameMap()[json['handsSpeed']] ?? .balanced,
+    handsAsks: json['handsAsks'] == true,
+    handsKeeps: json['handsKeeps'] != false,
+    handsListens: json['handsListens'] != false,
+    handsNote: json['handsNote'] as String? ?? '',
+    handsPin: json['handsPin'] is Map
+        ? EnginePin.fromJson((json['handsPin']! as Map).cast())
+        : null,
     snapshotFlash: json['snapshotFlash'] as bool? ?? true,
     previewZoom: (json['previewZoom'] as num?)?.toDouble() ?? 1,
     browserProfiles: [...((json['browserProfiles'] as List?) ?? const []).map((p) => '$p')],
@@ -1035,6 +1086,13 @@ const restorableSettings = <String, List<String>>{
   'Device control': ['agentDevices'],
   'Resume chats after restart': ['carryOnAfterRestart'],
   'Sandbox commands': ['sandboxCommands'],
+  'Hands shortcut': ['handsKey'],
+  'Speed': ['handsSpeed'],
+  'Ask first': ['handsAsks'],
+  'Keep Hands chats': ['handsKeeps'],
+  'Listen when it opens': ['handsListens'],
+  'Hands model': ['handsPin'],
+  'Hands instructions': ['handsNote'],
   'Chat list: time': ['rowTime'],
   'Chat list: status line': ['rowLine'],
   'Chat list: changes': ['rowChanges'],
