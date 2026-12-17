@@ -78,6 +78,28 @@ class Approvals {
     'cut', 'tr', 'diff', 'cmp', 'basename', 'dirname', 'realpath', 'readlink', 'jq', 'yq',
     'column', 'nl', 'md5', 'md5sum', 'shasum', 'sha256sum', 'true', 'test', 'sw_vers',
     'otool', 'lipo', 'plutil', 'mdls', 'mdfind', 'xxd', 'hexdump', 'od', 'strings',
+    // What is running and how the computer is doing.
+    'pgrep', 'pidof', 'ps', 'uptime', 'vm_stat', 'iostat', 'arch', 'nproc',
+    'system_profiler',
+  };
+
+  /// Programs whose subcommands decide whether they only look: each with the
+  /// subcommands (or "sub sub" pairs) that only read. Anything else asks.
+  static const _readingSubcommands = <String, Set<String>>{
+    'docker': {
+      'ps', 'images', 'info', 'version', 'inspect', 'logs', 'system df', 'image ls', //
+      'container ls', 'volume ls', 'network ls', 'context ls', 'compose ps', 'stats',
+    },
+    'diskutil': {'list', 'info', 'apfs list', 'apfs listSnapshots', 'apfs listVolumeGroups'},
+    'tmutil': {'listlocalsnapshots', 'listbackups', 'status', 'destinationinfo', 'latestbackup'},
+    'brew': {
+      'list', 'info', 'outdated', 'config', 'deps', 'leaves', 'uses', '--cache', '--prefix', //
+      'search', 'doctor', 'desc', 'home',
+    },
+    'launchctl': {'list', 'print'},
+    'defaults': {'read', 'domains', 'read-type'},
+    'npm': {'ls', 'list', 'view', 'outdated', 'root', 'prefix', 'config get', 'config list'},
+    'xcrun': {'simctl list'},
   };
 
   /// Git subcommands that only read.
@@ -213,8 +235,13 @@ class Approvals {
   /// Whether [command] only reads: every part of it a reading command, and
   /// nothing written to a file or run from text.
   static bool onlyReads(String command) {
-    final c = PermissionRule.plainCommand(command);
-    if (c.isEmpty || RegExp(r'(^|[^0-9&])>|>>|\$\(|`|\beval\b|\bsudo\b').hasMatch(c)) return false;
+    // Quoted text is an argument, not more of the line ('a|b' is a pattern, not a
+    // pipe). Single quotes hold nothing that runs; double quotes still run \$( and `.
+    final plain = PermissionRule.plainCommand(command);
+    final unsingled = plain.replaceAll(RegExp(r"'[^']*'"), "''");
+    if (RegExp(r'\$\(|`').hasMatch(unsingled)) return false;
+    final c = unsingled.replaceAll(RegExp(r'"[^"]*"'), '""');
+    if (c.isEmpty || RegExp(r'(^|[^0-9&])>|>>|\beval\b|\bsudo\b').hasMatch(c)) return false;
     for (final part in c.split(RegExp(r'&&|\|\||;|\|'))) {
       final words = part
           .trim()
@@ -231,6 +258,16 @@ class Approvals {
             !words.contains('--get') &&
             !words.contains('--list') &&
             !words.contains('-l')) {
+          return false;
+        }
+        continue;
+      }
+      if (_readingSubcommands[head] case final subs?) {
+        // Flags are skipped, but not one that is itself the subcommand (brew --cache).
+        final rest = words.skip(1).where((w) => !w.startsWith('-') || subs.contains(w)).toList();
+        final one = rest.firstOrNull;
+        final two = rest.length > 1 ? '${rest[0]} ${rest[1]}' : null;
+        if (one == null || !(subs.contains(one) || (two != null && subs.contains(two)))) {
           return false;
         }
         continue;
