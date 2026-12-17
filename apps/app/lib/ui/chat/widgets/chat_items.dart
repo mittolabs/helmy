@@ -134,7 +134,17 @@ List<ChatRow> buildRows(ChatViewModel vm, {bool stepsOpen = false}) {
     }
     // Inside a closed fold: its steps and passing words stay folded; what
     // the answer made (pictures, plans) still shows.
+    // What still waits for the person is never folded away: held while the work
+    // went on, it outlives the answer, and "2 waiting" must have a card to go to
+    // (the owner, 2026-12-17: pressing it did nothing, both cards inside a fold).
+    final stillAsks = switch (item) {
+      ToolCall(:final id) => promptsByTool[id]?.needsAnswer ?? false,
+      PermissionPrompt(:final needsAnswer, :final toolUseId) =>
+        needsAnswer && !(toolUseId != null && toolIds.contains(toolUseId)),
+      _ => false,
+    };
     if (i < foldedUntil &&
+        !stillAsks &&
         (item is ToolCall || item is AssistantText || item is PermissionPrompt)) {
       continue;
     }

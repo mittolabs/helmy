@@ -81,4 +81,62 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     repo.dispose();
   });
+
+  testWidgets('commands held while an answer went on still show once it is folded', (tester) async {
+    final root = Directory.systemTemp.createTempSync('folded');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final storage = storageAt(root);
+    final sessions = SessionRepositoryLocal(storage);
+    final meter = UsageMeter();
+    final repo = ConversationRepositoryEngines(
+      engines: EngineRegistry([]),
+      router: HeadroomRouter(meter),
+      meter: meter,
+      storage: storage,
+      sessions: sessions,
+    );
+    late ChatViewModel vm;
+    // The SBMI chat (2026-12-17): two commands held, the answer finished, "2 waiting"
+    // pressed and nothing to go to.
+    await tester.runAsync(() async {
+      final created = (await sessions.create(cwd: root.path) as Ok).value as Session;
+      repo.of(created.id)
+        ..loaded = true
+        ..items.addAll([
+          UserMessage('use how we do it with claude'),
+          ToolCall(id: 'a', name: 'Read', input: {'file_path': '/x'}),
+          ToolCall(id: 'b', name: 'Bash', input: {'command': 'grep -n token settings.json'}),
+          PermissionPrompt(
+              requestId: 'rb',
+              toolName: 'Bash',
+              input: {'command': 'grep -n token settings.json'},
+              suggestions: const [],
+              toolUseId: 'b',
+            )
+            ..decision = .waiting
+            ..held = true,
+          ToolCall(id: 'c', name: 'Bash', input: {'command': 'which support360-board'}),
+          PermissionPrompt(
+              requestId: 'rc',
+              toolName: 'Bash',
+              input: {'command': 'which support360-board'},
+              suggestions: const [],
+              toolUseId: 'c',
+            )
+            ..decision = .waiting
+            ..held = true,
+          AssistantText('m:0', 'I need two commands approved.'),
+          TurnSummary(ok: true),
+        ]);
+      vm = ChatViewModel(sessionId: created.id, sessions: sessions, conversations: repo);
+    });
+    final rows = buildRows(vm);
+    expect(vm.waiting, hasLength(2));
+    // The answer's work folds, but the two waiting commands keep a card, and the row
+    // "2 waiting" goes to is there.
+    expect(rows.any((r) => '${r.id}'.startsWith('w')), isTrue, reason: 'the work folded');
+    expect(rows.map((r) => r.id), contains(vm.firstWaitingRow));
+    await tester.pumpWidget(const SizedBox());
+    repo.dispose();
+  });
 }
