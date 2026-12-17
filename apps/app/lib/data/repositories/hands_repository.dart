@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -9,6 +10,8 @@ import '../../domain/model_names.dart';
 import '../../domain/models/chat_item.dart';
 import '../../domain/models/engine.dart';
 import '../../domain/models/settings.dart';
+import '../../domain/models/workspaces.dart';
+import '../services/hands/for_me.dart';
 import '../services/learner.dart';
 import 'lesson_repository.dart';
 import '../../domain/spoken.dart';
@@ -41,13 +44,28 @@ enum HandsState {
   paused,
 }
 
-enum HandsWho { you, agent, did, trouble }
+/// [aside]: heard, and not taken as meant for Hands: shown faintly, and sent
+/// if the person says it was.
+enum HandsWho { you, agent, did, trouble, aside }
 
 /// One line of what happened, shown in the bar.
 class HandsLine {
-  HandsLine(this.who, this.text, {this.code});
+  HandsLine(this.who, this.text, {this.code, this.why, this.voiceId, this.ack = false})
+    : at = DateTime.now();
+
+  /// What Helmy says he is doing the moment the person spoke ("Drawing a lion."): his, but not an answer.
+  final bool ack;
+
+  /// When it was added.
+  final DateTime at;
   final HandsWho who;
   String text;
+
+  /// Why it was set aside: "Not your voice", "Not for Hands".
+  final String? why;
+
+  /// The sentence's id in the voice check, to learn from if it was theirs.
+  final int? voiceId;
 
   /// What went wrong, where there is a fix for it (HandsTrouble.code).
   final String? code;
@@ -69,9 +87,11 @@ class HandsRepository extends ChangeNotifier {
     this.log,
     this._lessons,
     this._learner,
+    this._forMe,
     this.quiet = const Duration(milliseconds: 900),
     this.settle = const Duration(milliseconds: 60),
     this.patience = const Duration(seconds: 45),
+    this.freshAfter = const Duration(minutes: 2),
   }) {
     _subs.addAll([
       _screen.keys.listen((k) {
@@ -80,6 +100,8 @@ class HandsRepository extends ChangeNotifier {
             unawaited(isOpen ? close() : open());
           case .stop:
             if (busy) stop();
+          case .esc:
+            if (tool != null) pick(null);
         }
       }),
       _screen.person.listen((_) => _personAt = DateTime.now()),
@@ -141,6 +163,7 @@ class HandsRepository extends ChangeNotifier {
   EngineRun? _run;
   Future<EngineRun?>? _starting;
   final LessonRepository? _lessons;
+  final ForMe? _forMe;
   final Learner? _learner;
   StreamSubscription<bool>? _changes;
   final _items = <ChatItem>[];
@@ -152,7 +175,7 @@ class HandsRepository extends ChangeNotifier {
   WindowView? _view;
 
   /// The last picture's size against the screen's, for its x and y.
-  ({double x, double y})? _scale;
+  ({double x, double y, double dx, double dy})? _scale;
   DateTime _personAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Whose allowance the person agreed to go on with, until it resets.
@@ -198,11 +221,15 @@ class HandsRepository extends ChangeNotifier {
     state = .off;
     lines.clear();
     marks.clear();
+    ink.clear();
+    tool = null;
+    _inkGoes?.cancel();
     aim = null;
     _view = null;
     _scale = null;
     _held = null;
     _heldShut = null;
+    _decides = false;
     _askedToSee = false;
     _fading?.cancel();
     _watching?.cancel();
@@ -216,8 +243,29 @@ class HandsRepository extends ChangeNotifier {
     await _end();
   }
 
+  /// When its last turn ended.
+  DateTime? _turnEndedAt;
+
+  /// A new thread for a new job: after a while with nothing asked, or once
+  /// the thread holds many pictures. Every turn carries the whole thread, so
+  /// a long one costs more at each step. What was said lately goes along, so
+  /// "the next one" still means something. Empty when the thread goes on.
+  Future<String> _freshen() async {
+    final at = _turnEndedAt;
+    if (_run == null || _inTurn || at == null) return '';
+    final idle = DateTime.now().difference(at) > freshAfter;
+    if (!idle && _shots < 20) return '';
+    final lately = _talk.reversed.skip(1).take(8).toList().reversed.toList();
+    log?.add('fresh', {'text': idle ? 'Nothing asked for two minutes' : '$_shots pictures in it'});
+    await _end();
+    if (lately.isEmpty) return '';
+    return 'A new conversation, to keep it short. Lately, for reference:\n${lately.join('\n')}\n\nNow:\n';
+  }
+
   Future<void> _end() async {
     final run = _run;
+    _shots = 0;
+    _turnEndedAt = null;
     _run = null;
     _starting = null;
     _inTurn = false;
@@ -256,8 +304,11 @@ class HandsRepository extends ChangeNotifier {
     if (e.info.id.startsWith('claude')) {
       return (
         engine: e,
-        pin: EnginePin(engineId: e.info.id, model: 'haiku', effort: 'low'),
-        why: 'Auto: the quickest model you have, for acting as you speak',
+        // Its middle model: on one job three times each (2026-12-16), the small
+        // one left four of twenty mails and said all were done every time;
+        // the middle one did all twenty every time, 8 s slower.
+        pin: EnginePin(engineId: e.info.id, model: 'sonnet', effort: 'low'),
+        why: 'Auto: Claude Code\'s middle model, which finished whole jobs where the small one did not',
       );
     }
     final m = e.info.localOnly ? null : smallestModel(await e.models());
@@ -305,6 +356,11 @@ class HandsRepository extends ChangeNotifier {
         names: _names(),
         asks: _settings().handsAsks,
         learned: LessonRepository.asInstructions(_lessons?.forHands ?? const []),
+        you: () {
+          final s = _settings();
+          final here = s.workspaces.where((w) => w.id == s.defaultWorkspace).firstOrNull;
+          return aboutYou(s.you, s.workspaces, here ?? s.workspaces.firstOrNull);
+        }(),
       );
       log?.add('engine', {
         'text': model,
@@ -372,6 +428,7 @@ class HandsRepository extends ChangeNotifier {
     if (ended) {
       _inTurn = false;
       _silence?.cancel();
+      _turnEndedAt = DateTime.now();
       aim = null;
       final end = _items.whereType<TurnSummary>().lastOrNull;
       _logSaid();
@@ -393,15 +450,15 @@ class HandsRepository extends ChangeNotifier {
           state != .paused &&
           !_stopped &&
           !_declined &&
-          !_lookedAgain &&
+          _pushes < 3 &&
           (end?.ok ?? false) &&
           gaveUp != null &&
           lines.lastOrNull == gaveUp &&
-          saysBlind(gaveUp.text);
+          (saysBlind(gaveUp.text) || saysUnfinished(gaveUp.text) || _unchecked(gaveUp.text));
       _stopped = false;
       _forget();
       if (again) {
-        _lookedAgain = true;
+        _pushes++;
         unawaited(_lookAgain(gaveUp));
       } else if (state != .paused) {
         state = .ready;
@@ -434,6 +491,23 @@ class HandsRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The bar moves off what is about to be used: its own bar sat over
+  /// Gmail's search box, and three clicks on it were refused as Helmy's own
+  /// window (2026-12-16).
+  Future<void> _outOfTheWay(Box box) async {
+    final bar = await _screen.barBox();
+    if (bar == null) return;
+    final x = box.x + box.w / 2, y = box.y + box.h / 2;
+    const m = 8.0;
+    if (x < bar.x - m || x > bar.x + bar.w + m || y < bar.y - m || y > bar.y + bar.h + m) return;
+    final screen = await _screen.screenSize();
+    final to = x < (screen?.width ?? 1440) / 2 ? 'right' : 'left';
+    log?.add('aside', {'text': 'The bar moved $to, off what is used'});
+    await _screen.aside(to);
+    // It slides there.
+    await Future<void>.delayed(const Duration(milliseconds: 260));
+  }
+
   // Learning.
 
   /// The talk so far, for what it teaches, and how far it was read.
@@ -456,7 +530,9 @@ class HandsRepository extends ChangeNotifier {
     final lessons = _lessons, learner = _learner;
     final from = _learnedTo, id = log?.current;
     if (lessons == null || learner == null) {
-      _talk.clear();
+      // Kept short: only what was said lately is needed, for a new thread.
+      if (_talk.length > 40) _talk.removeRange(0, _talk.length - 20);
+      _learnedTo = _talk.length;
       return;
     }
     // One at a time; what is left is read the next time.
@@ -545,6 +621,16 @@ class HandsRepository extends ChangeNotifier {
     final said = text.trim();
     if (said.isEmpty || !isOpen) return;
     if (meansStop(said)) return stop();
+    // Only a greeting, or his name: he answers it himself, at once, with no turn spent.
+    if (whole == null && !busy) {
+      if (greetingBack(said) case final back?) {
+        log?.add('you', {'text': said, 'spoken': spoken, 'greeting': true});
+        lines
+          ..add(HandsLine(.you, said))
+          ..add(HandsLine(.agent, back));
+        return notifyListeners();
+      }
+    }
     log?.add('you', {'text': said, 'spoken': spoken, 'goes on': whole != null});
     final last = _talk.lastIndexWhere((l) => l.startsWith('Person: '));
     if (whole != null && last >= _learnedTo) {
@@ -552,13 +638,27 @@ class HandsRepository extends ChangeNotifier {
     } else {
       _talk.add('Person: $said');
     }
-    final open = lines.lastOrNull;
+    // Their line, under what he said he would do, if he said it.
+    final ack = lines.lastOrNull?.ack ?? false;
+    final open = ack ? lines.elementAtOrNull(lines.length - 2) : lines.lastOrNull;
     if (whole != null && open?.who == HandsWho.you) {
       open!.text = whole;
+      if (ack) {
+        if (acknowledge(whole) case final a?) {
+          lines.last.text = a;
+        } else {
+          lines.removeLast();
+        }
+      }
     } else {
       lines.add(HandsLine(.you, said));
+      // Heard: he says what he is doing at once, here, before the agent has thought.
+      if (acknowledge(said) case final a?) lines.add(HandsLine(.agent, a, ack: true));
     }
-    _lookedAgain = false;
+    _pushes = 0;
+    _checked = _scrolled = false;
+    _stepsAtTell = _steps;
+    if (meansDecide(whole ?? said)) _decides = true;
     // What was pointed at was for the question before.
     marks.removeWhere((m) => !m.keep);
     unawaited(_draw());
@@ -569,18 +669,30 @@ class HandsRepository extends ChangeNotifier {
       return _is(.paused);
     }
     final epoch = _epoch;
+    final recap = await _freshen();
     final run = await _started();
     if (run == null || epoch != _epoch) return;
-    final heard = spoken ? '[spoken] ' : '';
+    final heard = '$recap${spoken ? '[spoken] ' : ''}';
     final mark = whole != null ? '[goes on] ' : '';
-    final eyes = meansLook(whole ?? said);
+    final eyes = meansLook(whole ?? said) || ink.any((i) => !i.sent);
     if (!_inTurn) _declined = false;
     var (here, seen) = await (_look(), eyes ? _glance() : Future.value(null)).wait;
     // A window with next to nothing in its text is all picture.
     if (seen == null && !eyes && (_view?.controls.length ?? 9) < 4) seen = await _glance();
     if (epoch != _epoch) return;
+    // What was set aside a moment ago goes along: "it is for you" once had
+    // nothing to act on (2026-12-16).
+    final aside = [
+      for (final l in lines)
+        if (l.who == .aside && DateTime.now().difference(l.at) < const Duration(minutes: 1)) l.text,
+    ];
+    final asideNote = aside.isEmpty
+        ? ''
+        : '(Just before, Helmy set aside as not meant for you: "${aside.join(' ')}". If this message says '
+              'it was for you, act on it.)\n';
+    final inkNote = _inkNote();
     final message =
-        '$heard$mark${whole ?? said}\n\n$here${seen == null ? '' : '\n\n${seen.words}'}';
+        '$heard$asideNote$inkNote$mark${whole ?? said}\n\n$here${seen == null ? '' : '\n\n${seen.words}'}';
     final files = [?seen?.file];
     if (state != .asking) state = .working;
     notifyListeners();
@@ -602,26 +714,74 @@ class HandsRepository extends ChangeNotifier {
 
   /// It was sent back for giving up or asking, once for each thing it is told:
   /// most questions answer themselves at a second try.
-  bool _lookedAgain = false;
+  int _pushes = 0;
+
+  /// It said a whole job was done without having scrolled, and was asked to
+  /// check: once for each thing it is told.
+  bool _checked = false, _scrolled = false;
+
+  /// Whether [answer] says all of something is done, unchecked: in a long
+  /// list, what was below the fold was left out (2026-12-16).
+  bool _unchecked(String answer) =>
+      !_checked && !_scrolled && _steps - _stepsAtTell >= 3 && saysAllDone(answer);
+
+  /// Steps done before the thing being done was told.
+  int _stepsAtTell = 0;
+
+  /// The person told it to decide for itself, in this session.
+  bool _decides = false;
 
   /// The person was shown how to allow pictures, once while it is open.
   bool _askedToSee = false;
   final _files = <File>[];
 
-  Future<({Uint8List jpeg, String words})> _shoot() async {
+  /// Of the window in front and a little around it, for what hangs off it;
+  /// of the whole screen when [whole], or when no window is known.
+  Future<({Uint8List jpeg, String words})> _shoot({bool whole = false}) async {
     // One after the other: waited for together, a refusal comes out as
     // another kind of error, and the person is never shown how to allow it
     // (2026-12-16).
     final bar = await _screen.barBox();
-    final p = await _screen.picture();
-    final s = _scale = (x: p.width / p.shot.width, y: p.height / p.shot.height);
+    const m = 60.0;
+    final w = whole ? null : _view?.box;
+    final p = await _screen.picture(
+      box: w == null ? null : (x: w.x - m, y: w.y - m, w: w.w + 2 * m, h: w.h + 2 * m),
+    );
+    final of = p.of ?? (x: 0.0, y: 0.0, w: p.width, h: p.height);
+    final s = _scale = (x: of.w / p.shot.width, y: of.h / p.shot.height, dx: of.x, dy: of.y);
+    _shots++;
+    _lastShot = (jpeg: p.shot.jpeg, at: DateTime.now(), steps: _steps);
+    final inside =
+        bar != null &&
+        bar.x >= of.x &&
+        bar.y >= of.y &&
+        bar.x + bar.w <= of.x + of.w &&
+        bar.y + bar.h <= of.y + of.h;
     return (
       jpeg: p.shot.jpeg,
       words:
-          'The picture is the whole screen, ${p.shot.width} by ${p.shot.height}: give x and y in it.'
-          '${bar == null ? '' : ' Your own bar, left out of it, is at x ${(bar.x / s.x).round()}, '
-                    'y ${(bar.y / s.y).round()}, ${(bar.w / s.x).round()} by ${(bar.h / s.y).round()}.'}',
+          'The picture is ${p.of == null ? 'the whole screen' : 'the window in front and a little around it (look with whole true for all the screen)'}, '
+          '${p.shot.width} by ${p.shot.height}: give x and y in it.'
+          '${!inside ? '' : ' Your own bar, left out of it, is at x ${((bar.x - of.x) / s.x).round()}, '
+                    'y ${((bar.y - of.y) / s.y).round()}, ${(bar.w / s.x).round()} by ${(bar.h / s.y).round()}.'}',
     );
+  }
+
+  /// Pictures in the agent's thread, which it carries along at every turn.
+  int _shots = 0;
+
+  /// Steps done, so a picture is known to be the latest.
+  int _steps = 0;
+  ({Uint8List jpeg, DateTime at, int steps})? _lastShot;
+
+  /// Whether the last picture is still how it looks: just sent, and nothing
+  /// done since. The agent asked again for each one it was given, and the
+  /// pictures alone took 15% of a plan in five minutes (2026-12-16).
+  bool get _fresh {
+    final l = _lastShot;
+    return l != null &&
+        l.steps == _steps &&
+        DateTime.now().difference(l.at) < const Duration(seconds: 20);
   }
 
   /// A picture to go with a message, as a file that is gone after the turn.
@@ -666,23 +826,32 @@ class HandsRepository extends ChangeNotifier {
   /// screen and goes on, and the person never reads the giving up.
   Future<void> _lookAgain(HandsLine gaveUp) async {
     final epoch = _epoch, run = _run;
-    final seen = await _glance();
+    final asks = saysBlind(gaveUp.text);
+    final check = !asks && !saysUnfinished(gaveUp.text) && _unchecked(gaveUp.text);
+    _checked = true;
+    // Only a question about what is there needs eyes; going on needs none.
+    final seen = asks && !_decides ? await _glance() : null;
     if (epoch != _epoch || run == null || _inTurn) return;
-    if (seen == null) {
-      state = .ready;
-      return notifyListeners();
-    }
     lines.remove(gaveUp);
     _saidItem = null;
     _inTurn = true;
-    final message =
-        'This is from Helmy, not the person. They did not see that answer: you stopped before '
-        'trying all you could. Here is the screen. Work out what they meant, find what you need '
-        'there, do it, and answer again as if for the first time. If it is already done, only say so. '
-        'If two choices still fit equally well, or it cannot be found, ask again in one line.'
-        '\n\n${seen.words}';
-    log?.add('sent', {'text': message, 'answer held back': true}, seen.jpeg);
-    run.send(message, attachments: [seen.file]);
+    const from = 'This is from Helmy, not the person. They did not see that answer. ';
+    final message = check
+        ? '${from}Before saying all of it is done, check: scroll to the end of what you worked '
+              'through, and do whatever was left. Then answer in one line, with the true count.'
+        : !asks
+        ? '${from}Do what you said you would, now, and the rest of the job after it, without stopping '
+              'to report. Answer once, in one line, when it is all done.'
+        : _decides
+        ? '${from}They told you to make the decisions yourself. Choose what a sensible person would, '
+              'do it, and the rest of the job, and say in one line at the end what you chose.'
+        : '${from}You stopped before trying all you could. Work out what they meant, find what you '
+              'need on the screen, decide what a sensible person would, do it, and answer again as if '
+              'for the first time. If it is already done, only say so. Ask again in one line only if '
+              'it cannot be found, or getting it wrong would send, pay or delete the wrong thing.'
+              '${seen == null ? '' : '\n\n${seen.words}'}';
+    log?.add('sent', {'text': message, 'answer held back': true}, seen?.jpeg);
+    run.send(message, attachments: [?seen?.file]);
     _awaited();
     notifyListeners();
   }
@@ -751,6 +920,9 @@ class HandsRepository extends ChangeNotifier {
 
   /// How long the agent may say and do nothing before it is given up on.
   final Duration patience;
+
+  /// How long with nothing asked before the next job gets a new thread.
+  final Duration freshAfter;
   Timer? _silence;
 
   /// Its tools being used right now: then it waits for us, not we for it.
@@ -804,9 +976,13 @@ class HandsRepository extends ChangeNotifier {
     _goesOn = DateTime.now().difference(_endedAt) < soon;
   }
 
+  /// The person's voice is coming in now: their orb moves with it.
+  bool get speaking => _voice;
+
   void _onVoice(bool on) {
     if (!listening) return;
     if (on) _began(const Duration(milliseconds: 1200));
+    if (_voice != on) notifyListeners();
     _voice = on;
     if (!on && hearing.isEmpty) _goesOn = false;
   }
@@ -851,8 +1027,23 @@ class HandsRepository extends ChangeNotifier {
   void _onHeard(({String text, bool last}) heard) {
     if (!listening) return;
     final h = (text: withHelmy(heard.text), last: heard.last);
+    final v = h.last ? _screen.lastVoice : null;
     if (h.last) {
-      log?.add('heard', {'text': h.text, if (h.text != heard.text) 'recognized as': heard.text});
+      log?.add('heard', {
+        'text': h.text,
+        if (h.text != heard.text) 'recognized as': heard.text,
+        if (v?.score case final s?) 'voice': double.parse(s.toStringAsFixed(2)),
+      });
+    }
+    // Someone else, or a voice from a speaker: not the person's to act on. Stop is anyone's.
+    if (h.last && !_theirs(v) && !meansStop(h.text)) {
+      hearing = '';
+      _voice = false;
+      if (h.text.contains(RegExp(r'[\p{L}\p{N}]', unicode: true))) {
+        _aside(h.text, 'Not your voice', voiceId: v?.id);
+        _decline(h.text);
+      }
+      return notifyListeners();
     }
     // Words come about a second after the voice does.
     if (h.text.isNotEmpty) _began(const Duration(milliseconds: 2200));
@@ -895,7 +1086,94 @@ class HandsRepository extends ChangeNotifier {
     final whole = goesOn && _whole.isNotEmpty ? '$_whole ${h.text}' : null;
     _whole = whole ?? h.text;
     _endedAt = DateTime.now();
-    unawaited(tell(h.text, whole: whole, spoken: true));
+    unawaited(_ifForHands(h.text, whole: whole, voiceId: v?.id));
+  }
+
+  /// At or above, the voice is the person's (VoicePrint.sameAt).
+  static const sameVoice = .3;
+
+  /// Under this much speech a low score is not sure: the person's own short sentences often
+  /// score low, while no other voice measured scored high (VoicePrint.check, 2026-12-16).
+  static const sureAfter = 1.5;
+
+  /// How long the last voice that was told apart counts for the next, unsure, one.
+  static const sameSpeakerFor = Duration(seconds: 15);
+
+  /// The last voice told apart for sure: whether it was the person's, and when.
+  ({bool theirs, DateTime at})? _lastSpeaker;
+
+  /// Whether the sentence just ended was the person's. A high score is theirs at any length;
+  /// a low one only counts once there was enough speech to be sure. Unsure (short and low,
+  /// or too short to score), it is whoever was last told apart, if that was a moment ago:
+  /// a sister's "And a cat." right after her "Continue drawing." is hers (2026-12-16).
+  bool _theirs(HandsVoice? v) {
+    final score = v?.score;
+    final now = DateTime.now();
+    bool? sure;
+    if (score != null && score >= sameVoice) sure = true;
+    if (score != null && score < sameVoice && v!.seconds >= sureAfter) sure = false;
+    if (sure != null) {
+      _lastSpeaker = (theirs: sure, at: now);
+      return sure;
+    }
+    final last = _lastSpeaker;
+    if (last != null && now.difference(last.at) < sameSpeakerFor) {
+      // Still that voice: it counts on.
+      _lastSpeaker = (theirs: last.theirs, at: now);
+      return last.theirs;
+    }
+    return true;
+  }
+
+  DateTime _declinedAt = DateTime(0);
+
+  /// Another voice asking it to do something gets a polite no in its line, once in a while:
+  /// said aside only, the same words looked like it simply had not heard (2026-12-16).
+  void _decline(String said) {
+    if (!soundsLikeARequest(said)) return;
+    final now = DateTime.now();
+    if (now.difference(_declinedAt) < const Duration(seconds: 20)) return;
+    _declinedAt = now;
+    log?.add('declined', {'text': said});
+    lines.add(HandsLine(.agent, 'Sorry, I only take requests from the person I know.'));
+  }
+
+  /// Told on, unless the model on this computer is sure it was not meant for
+  /// Hands. An answer to its question always is.
+  Future<void> _ifForHands(String said, {String? whole, int? voiceId}) async {
+    final last = lines
+        .lastWhere((l) => l.who == .agent && !l.ack, orElse: () => HandsLine(.agent, ''))
+        .text;
+    final asked = last.trimRight().endsWith('?') || _inTurn;
+    if (_settings().handsSkipsAside && !asked && whole == null) {
+      final epoch = _epoch;
+      final before = lines
+          .lastWhere((l) => l.who == .you || l.who == .aside, orElse: () => HandsLine(.you, ''))
+          .text;
+      final mine = await _forMe?.check(said, last: last, before: before);
+      if (epoch != _epoch || !isOpen) return;
+      if (mine == false) {
+        _whole = '';
+        return _aside(said, 'Not for Hands', voiceId: voiceId);
+      }
+    }
+    await tell(said, whole: whole, spoken: true);
+  }
+
+  void _aside(String said, String why, {int? voiceId}) {
+    log?.add('aside', {'text': said, 'why': why});
+    lines.add(HandsLine(.aside, said, why: why, voiceId: voiceId));
+    notifyListeners();
+  }
+
+  /// It was meant for Hands after all: sent, and learned from.
+  Future<void> sendAside(HandsLine line) async {
+    if (!lines.remove(line)) return;
+    log?.add('aside sent', {'text': line.text, 'why': line.why});
+    // It was their voice: what comes next, unsure, is theirs too.
+    if (line.why == 'Not your voice') _lastSpeaker = (theirs: true, at: DateTime.now());
+    if (line.voiceId case final id?) unawaited(_screen.voiceConfirm(id));
+    await tell(line.text, spoken: true);
   }
 
   // Its tools.
@@ -951,7 +1229,18 @@ class HandsRepository extends ChangeNotifier {
       if (name == 'hands_look') {
         final v = _view = await _driver.read();
         if (args['picture'] != true) return says(v.text);
-        final p = await _shoot();
+        final whole = args['whole'] == true;
+        if (_fresh && !whole) {
+          return says(
+            '${v.text}\n\nThe last picture you were given is how it looks now: nothing was done since. '
+            'Act on it.',
+          );
+        }
+        final last = _lastShot?.jpeg;
+        final p = await _shoot(whole: whole);
+        if (!whole && last != null && listEquals(last, p.jpeg)) {
+          return says('${v.text}\n\nThe screen looks exactly as in the last picture.');
+        }
         return says('${v.text}\n\n${p.words}', picture: p.jpeg);
       }
       final steps = [...((args['steps'] as List?) ?? const []).whereType<Map>()];
@@ -1107,7 +1396,7 @@ class HandsRepository extends ChangeNotifier {
         'x and y are in a picture: call hands_look with picture true first.',
       );
     }
-    return (x: x * s.x, y: y * s.y);
+    return (x: s.dx + x * s.x, y: s.dy + y * s.y);
   }
 
   Box _boxFor(Map s, WindowView v) {
@@ -1121,7 +1410,10 @@ class HandsRepository extends ChangeNotifier {
       return b;
     }
     final p = _at(s['x'], s['y']);
-    final far = s['w'] is num && s['h'] is num ? _at(s['w'], s['h']) : (x: 0.0, y: 0.0);
+    final sc = _scale!;
+    final far = s['w'] is num && s['h'] is num
+        ? (x: (s['w'] as num) * sc.x, y: (s['h'] as num) * sc.y)
+        : (x: 0.0, y: 0.0);
     return (x: p.x, y: p.y, w: far.x, h: far.y);
   }
 
@@ -1140,7 +1432,7 @@ class HandsRepository extends ChangeNotifier {
         marks.add(
           HandsMark(
             id: 'm${DateTime.now().microsecondsSinceEpoch}',
-            kind: const {'circle', 'box', 'arrow', 'note'}.contains(s['kind'])
+            kind: const {'circle', 'box', 'arrow', 'note', 'highlight'}.contains(s['kind'])
                 ? '${s['kind']}'
                 : 'circle',
             box: _boxFor(s, v),
@@ -1203,6 +1495,7 @@ class HandsRepository extends ChangeNotifier {
     }
     await _finished(epoch, weighty: q != null);
     if (q != null && _settings().handsAsks) await _permission(q, epoch);
+    if (box != null) await _outOfTheWay(box);
     final pace = _settings().handsSpeed.pause;
     if (box != null) {
       aim = box;
@@ -1215,6 +1508,17 @@ class HandsRepository extends ChangeNotifier {
     final did = _said(what, s, v);
     lines.add(HandsLine(.did, did));
     log?.add('step', {'text': lines.last.text});
+    _steps++;
+    if (what == 'scroll' ||
+        (what == 'key' &&
+            const {
+              'end',
+              'pagedown',
+              'page_down',
+              'space',
+            }.contains('${s['key']}'.toLowerCase()))) {
+      _scrolled = true;
+    }
     _talk.add('Did: ${lines.last.text}');
     notifyListeners();
   }
@@ -1246,7 +1550,10 @@ class HandsRepository extends ChangeNotifier {
       if (l.who == HandsWho.you) {
         said++;
         yield l.text;
-      } else if (l.who == HandsWho.agent && said > 0 && !l.text.trimRight().endsWith('?')) {
+      } else if (l.who == HandsWho.agent &&
+          !l.ack &&
+          said > 0 &&
+          !l.text.trimRight().endsWith('?')) {
         return;
       }
     }
@@ -1437,10 +1744,103 @@ class HandsRepository extends ChangeNotifier {
   Future<void> _draw() {
     notifyListeners();
     return _screen.over(
-      on: isOpen && (marks.isNotEmpty || aim != null),
-      // Where each drawing's x is.
-      solid: [for (final m in marks) (x: m.box.x - 24, y: m.box.y - 24, w: 24, h: 24)],
+      on: isOpen && (marks.isNotEmpty || aim != null || ink.isNotEmpty || tool != null),
+      // Where each drawing's x is; all of the screen while the person draws.
+      solid: [
+        for (final m in marks) markX(m.box),
+        if (tool != null) (x: 0, y: 0, w: 100000, h: 100000),
+      ],
     );
+  }
+
+  // The person's own pen.
+
+  /// What the person's marker draws now, or null when it is put down.
+  HandsTool? tool;
+
+  /// The marker's color, #RRGGBB.
+  String color = handsColors.first;
+
+  /// Picks the marker's color.
+  void paintWith(String c) {
+    color = c;
+    notifyListeners();
+  }
+
+  /// What the person drew, in points on the screen.
+  final ink = <HandsInk>[];
+  Timer? _inkGoes;
+
+  /// Takes up a tool, or puts it down (null).
+  void pick(HandsTool? t) {
+    tool = tool == t ? null : t;
+    unawaited(_draw());
+  }
+
+  /// A stroke the person drew.
+  void drew(List<({double x, double y})> points) {
+    if (points.length < 2 || tool == null) return;
+    if (tool == .erase) {
+      // The rubber takes away what it passes over.
+      ink.removeWhere((i) => _inkBox(i).inflate(12).anyOf(points));
+      return unawaited(_draw());
+    }
+    ink.add(HandsInk(points, kind: tool!, color: color));
+    log?.add('drew', {'kind': tool!.name, 'box': '${_box(ink.last)}'});
+    unawaited(_draw());
+  }
+
+  /// Takes away what the person drew.
+  void rubOut() {
+    ink.clear();
+    unawaited(_draw());
+  }
+
+  static _Area _inkBox(HandsInk i) => _Area(_box(i));
+
+  static Box _box(HandsInk i) {
+    final xs = i.points.map((p) => p.x), ys = i.points.map((p) => p.y);
+    final x = xs.reduce(math.min), y = ys.reduce(math.min);
+    return (x: x, y: y, w: xs.reduce(math.max) - x, h: ys.reduce(math.max) - y);
+  }
+
+  /// Where the person drew since the last message, said to the agent: its pictures leave
+  /// Hands' own windows out, so it cannot see the ink itself. The ink stays a moment, then goes.
+  String _inkNote() {
+    final fresh = [
+      for (final i in ink)
+        if (!i.sent) i,
+    ];
+    if (fresh.isEmpty) return '';
+    for (final i in fresh) {
+      i.sent = true;
+    }
+    _inkGoes?.cancel();
+    _inkGoes = Timer(const Duration(seconds: 12), rubOut);
+    String where(HandsInk i) {
+      final b = _box(i);
+      return '${i.kind.said} x ${b.x.round()}, y ${b.y.round()}, '
+          '${b.w.round()} by ${b.h.round()}';
+    }
+
+    return '(The person drew on the screen to show you what they mean, in screen points like the '
+        'controls\' boxes: ${fresh.map(where).join('; ')}. "This", "these" and "here" mean what they marked.)\n';
+  }
+
+  /// Says the person's last words again.
+  Future<void> again() async {
+    final last = lines.lastWhere((l) => l.who == .you, orElse: () => HandsLine(.you, ''));
+    if (last.text.isNotEmpty) await tell(last.text);
+  }
+
+  /// The person's last words, as they meant them: what was heard was wrong.
+  Future<void> fix(String meant) async {
+    final said = meant.trim();
+    if (said.isEmpty) return;
+    final last = lines.lastWhere((l) => l.who == .you, orElse: () => HandsLine(.you, ''));
+    if (last.text == said) return;
+    log?.add('fixed', {'heard': last.text, 'meant': said});
+    await tell('Correction, I meant: $said');
   }
 
   @override
@@ -1450,6 +1850,7 @@ class HandsRepository extends ChangeNotifier {
     }
     _pause?.cancel();
     _silence?.cancel();
+    _inkGoes?.cancel();
     _fading?.cancel();
     _watching?.cancel();
     _forget();
@@ -1457,4 +1858,11 @@ class HandsRepository extends ChangeNotifier {
     unawaited(_driver.close());
     super.dispose();
   }
+}
+
+/// A drawing's box, grown, and whether points fall in it.
+extension type const _Area(Box b) {
+  _Area inflate(double by) => _Area((x: b.x - by, y: b.y - by, w: b.w + by * 2, h: b.h + by * 2));
+  bool anyOf(List<({double x, double y})> points) =>
+      points.any((p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
 }

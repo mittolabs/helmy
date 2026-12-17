@@ -36,6 +36,7 @@ class const HandsEvent({
     'result' => fields['error'] == true ? 'Tool error' : 'Tool answer',
     'waits' => 'Waiting',
     'unseen' => 'No picture',
+    'fresh' => 'New conversation',
     'trouble' => 'Trouble',
     'learned' => 'Learned',
     'stopped' => 'Stopped',

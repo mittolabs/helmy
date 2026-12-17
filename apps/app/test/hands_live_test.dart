@@ -17,6 +17,7 @@ import 'package:helmy/data/services/mac/mac_control.dart';
 import 'package:helmy/data/services/helmy_tools.dart';
 import 'package:helmy/data/services/watch_service.dart';
 import 'package:helmy/domain/hands.dart';
+import 'package:helmy/domain/models/engine.dart';
 import 'package:helmy/domain/models/settings.dart';
 
 import 'hands_fakes.dart';
@@ -38,7 +39,15 @@ void main() {
     final hands = HandsRepository(
       engines: EngineRegistry([engine]),
       meter: UsageMeter(),
-      settings: () => const AppSettings(handsListens: false, handsSpeed: HandsSpeed.fast),
+      settings: () => AppSettings(
+        handsListens: false,
+        handsSpeed: HandsSpeed.fast,
+        // HANDS_MODEL=engine:model:effort, as Settings > Hands model pins it.
+        handsPin: switch (Platform.environment['HANDS_MODEL']?.split(':')) {
+          [final e, final m, final f] => EnginePin(engineId: e, model: m, effort: f),
+          _ => null,
+        },
+      ),
       driver: MacHands(only: pid),
       screen: Platform.environment['HANDS_SHOT'] == null ? FakeScreen() : _OneWindow(pid!),
       cwd: () => Directory.systemTemp.path,
@@ -76,7 +85,9 @@ void main() {
         // Past half the plan it waits to be told so.
         hands.goOn();
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        if (clock.elapsed.inSeconds > 90) fail('Took too long.');
+        if (clock.elapsed.inSeconds > int.parse(Platform.environment['HANDS_SECONDS'] ?? '90')) {
+          fail('Took too long.');
+        }
       }
       // ignore: avoid_print
       print('-- ${clock.elapsedMilliseconds} ms on ${hands.model}: ${hands.lines.last.text}\n');
@@ -84,7 +95,7 @@ void main() {
     await hands.close();
     hands.dispose();
     await tools.close();
-  }, timeout: const Timeout(Duration(minutes: 4)));
+  }, timeout: const Timeout(Duration(minutes: 8)));
 }
 
 /// The screen with nothing in it but the app under test: HANDS_SHOT is a
@@ -95,7 +106,10 @@ class _OneWindow extends FakeScreen {
   final int pid;
 
   @override
-  Future<({MacShot shot, double width, double height})> picture() async {
+  Future<({MacShot shot, double width, double height, Box? of})> picture({
+    Box? box,
+    bool sharp = false,
+  }) async {
     final path = '${Directory.systemTemp.path}/hands-live.jpg';
     final r = await Process.run(Platform.environment['HANDS_SHOT']!, ['$pid', path]);
     final n = '${r.stdout}'.trim().split(' ').map(int.parse).toList();
@@ -105,6 +119,7 @@ class _OneWindow extends FakeScreen {
       shot: (jpeg: File(path).readAsBytesSync(), width: n[0], height: n[1]),
       width: n[2].toDouble(),
       height: n[3].toDouble(),
+      of: null,
     );
   }
 }

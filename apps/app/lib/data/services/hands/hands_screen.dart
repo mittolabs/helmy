@@ -22,9 +22,25 @@ abstract class HandsScreen {
   /// only a noise.
   Stream<bool> get speaking;
 
-  /// Flutter's views for the bar and the drawings, once the desktop has
-  /// made their windows; null while there is none.
-  Stream<({int? bar, int? over})> get views;
+  /// How much the last sentence heard sounded like the person, its id to learn from, and
+  /// the seconds of speech it was judged on: nil score when it could not tell.
+  HandsVoice get lastVoice;
+
+  /// Whether it knows the person's voice: {known, at (ms), seconds}.
+  Future<Map<String, Object?>> voice();
+
+  /// Starts recording the person reading (null, or why not), or stops and
+  /// learns their voice from it (null, or why not).
+  Future<String?> voiceRecord({required bool on});
+  Future<void> voiceForget();
+  Future<void> voiceConfirm(int id);
+
+  /// Flutter's views for Helmy (the bar), the drawings and the person's orb, once the desktop
+  /// has made their windows; null while there is none.
+  Stream<HandsViews> get views;
+
+  /// Which side Helmy sits on: left, center or right.
+  Stream<String> get side;
 
   Future<void> listenForKeys(({int key, List<String> mods})? shortcut);
 
@@ -37,8 +53,17 @@ abstract class HandsScreen {
   /// Minimizes Helmy's own window, and puts the app behind it back in use.
   Future<void> away();
 
+  /// Brings Helmy's own window forward, out of the Dock too.
+  Future<void> front();
+
   /// Gives the keyboard to the bar, without bringing Helmy forward.
   Future<void> takeKeys();
+
+  /// Gives the keyboard to the person's orb, to type in it.
+  Future<void> takeKeysForYou();
+
+  /// The person's orb's size, as what is in it needs: it is kept in the bottom right corner.
+  Future<void> youSize(double width, double height);
 
   /// The bar follows the pointer until it is let go.
   Future<void> drag();
@@ -51,16 +76,32 @@ abstract class HandsScreen {
   Future<String?> listen({required bool on, List<String> names = const []});
 
   /// A picture of the screen, and how large the screen is in points.
-  Future<({MacShot shot, double width, double height})> picture();
+  /// A picture of the screen, or of [box] on it (in points), held to the
+  /// screen; [of] is the part it shows, null for all of it. [sharp]: as sharp as
+  /// the screen, for showing the person, not the model.
+  Future<({MacShot shot, double width, double height, Box? of})> picture({
+    Box? box,
+    bool sharp = false,
+  });
 
   /// Where its own bar is, in points from the top left; null when hidden.
   Future<Box?> barBox();
 
   /// Moves the bar: left, center or right, at the top.
   Future<void> aside(String to);
+
+  /// The main screen, in points.
+  Future<({double width, double height})?> screenSize();
 }
 
-enum HandsKey { open, stop }
+/// Whose voice a sentence was in: VoicePrint's score, its id, the seconds of speech.
+typedef HandsVoice = ({double? score, int? id, double seconds});
+
+/// Hands' Flutter views: Helmy's (the bar), the drawings', and the person's orb's.
+typedef HandsViews = ({int? bar, int? over, int? you});
+
+/// [esc]: Esc pressed once, which puts a pen down; twice is [stop].
+enum HandsKey { open, stop, esc }
 
 /// Through `helmy/hands` in Hands.swift.
 class ChannelHandsScreen implements HandsScreen {
@@ -72,14 +113,29 @@ class ChannelHandsScreen implements HandsScreen {
           _keys.add(.open);
         case 'stop':
           _keys.add(.stop);
+        case 'esc':
+          _keys.add(.esc);
         case 'person':
           _person.add(null);
         case 'heard' when a is Map:
+          if (a['final'] == true) {
+            lastVoice = (
+              score: (a['voice'] as num?)?.toDouble(),
+              id: (a['voiceId'] as num?)?.toInt(),
+              seconds: (a['voiceSeconds'] as num?)?.toDouble() ?? 0,
+            );
+          }
           _heard.add((text: '${a['text'] ?? ''}', last: a['final'] == true));
         case 'speaking' when a is Map:
           _speaking.add(a['on'] == true);
+        case 'side' when a is Map:
+          _side.add('${a['at'] ?? 'right'}');
         case 'views' when a is Map:
-          _views.add((bar: (a['bar'] as num?)?.toInt(), over: (a['over'] as num?)?.toInt()));
+          _views.add((
+            bar: (a['bar'] as num?)?.toInt(),
+            over: (a['over'] as num?)?.toInt(),
+            you: (a['you'] as num?)?.toInt(),
+          ));
       }
     });
   }
@@ -89,7 +145,10 @@ class ChannelHandsScreen implements HandsScreen {
   final _keys = StreamController<HandsKey>.broadcast();
   final _person = StreamController<void>.broadcast();
   final _heard = StreamController<({String text, bool last})>.broadcast();
-  final _views = StreamController<({int? bar, int? over})>.broadcast();
+  final _views = StreamController<HandsViews>.broadcast();
+  final _side = StreamController<String>.broadcast();
+  @override
+  Stream<String> get side => _side.stream;
 
   @override
   Stream<HandsKey> get keys => _keys.stream;
@@ -101,7 +160,7 @@ class ChannelHandsScreen implements HandsScreen {
   @override
   Stream<bool> get speaking => _speaking.stream;
   @override
-  Stream<({int? bar, int? over})> get views => _views.stream;
+  Stream<HandsViews> get views => _views.stream;
 
   Future<T?> _call<T>(String method, [Map<String, Object?> args = const {}]) async {
     try {
@@ -119,9 +178,27 @@ class ChannelHandsScreen implements HandsScreen {
   @override
   Future<void> size(double width, double height) => _call('size', {'w': width, 'h': height});
   @override
+  HandsVoice lastVoice = (score: null, id: null, seconds: 0);
+  @override
+  Future<Map<String, Object?>> voice() async =>
+      (await _ch.invokeMapMethod<String, Object?>('voice')) ?? const {'known': false};
+  @override
+  Future<String?> voiceRecord({required bool on}) =>
+      _ch.invokeMethod<String>('voiceRecord', {'on': on}).timeout(const Duration(minutes: 2));
+  @override
+  Future<void> voiceForget() => _call('voiceForget');
+  @override
+  Future<void> voiceConfirm(int id) => _ch.invokeMethod('voiceConfirm', {'id': id});
+  @override
   Future<void> away() => _call('away');
   @override
+  Future<void> front() => _call('front');
+  @override
   Future<void> takeKeys() => _call('takeKeys');
+  @override
+  Future<void> takeKeysForYou() => _call('takeKeys', {'which': 'you'});
+  @override
+  Future<void> youSize(double width, double height) => _call('youSize', {'w': width, 'h': height});
   @override
   Future<void> drag() => _call('drag');
   @override
@@ -136,10 +213,25 @@ class ChannelHandsScreen implements HandsScreen {
       _call('listen', {'on': on, 'names': names});
 
   @override
-  Future<({MacShot shot, double width, double height})> picture() async {
-    final shot = await _native.shot();
-    final size = await _ch.invokeListMethod<double>('screen');
-    return (shot: shot, width: size![0], height: size[1]);
+  Future<({MacShot shot, double width, double height, Box? of})> picture({
+    Box? box,
+    bool sharp = false,
+  }) async {
+    final size = (await _ch.invokeListMethod<double>('screen'))!;
+    final of = box == null ? null : held(box, size[0], size[1]);
+    // Smaller or blurrier, the agent pointed worse (2026-12-16). Shown to the person zoomed in,
+    // it needs the screen's own pixels.
+    final shot = sharp
+        ? await _native.shot(maxWidth: (size[0] * 2).round(), quality: .9, box: of)
+        : await _native.shot(maxWidth: 1280, quality: .7, box: of);
+    return (shot: shot, width: size[0], height: size[1], of: of);
+  }
+
+  /// [box] inside a screen of [w] by [h]; null when that leaves nothing.
+  static Box? held(Box box, double w, double h) {
+    final x = box.x.clamp(0.0, w), y = box.y.clamp(0.0, h);
+    final r = (box.x + box.w).clamp(0.0, w), b = (box.y + box.h).clamp(0.0, h);
+    return r - x < 40 || b - y < 40 ? null : (x: x, y: y, w: r - x, h: b - y);
   }
 
   @override
@@ -150,4 +242,9 @@ class ChannelHandsScreen implements HandsScreen {
 
   @override
   Future<void> aside(String to) => _ch.invokeMethod('aside', {'to': to});
+  @override
+  Future<({double width, double height})?> screenSize() async {
+    final s = await _ch.invokeListMethod<double>('screen');
+    return s == null || s.length < 2 ? null : (width: s[0], height: s[1]);
+  }
 }

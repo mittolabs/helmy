@@ -98,6 +98,7 @@ flutter:
     - assets/design/three/utils/
     - assets/design/three/environments/
     - assets/helmy/bin/
+    - assets/helmy/hands/
     - assets/logos/
     # The page phones open in a browser, served by the desktop app only.
     - path: assets/remote/

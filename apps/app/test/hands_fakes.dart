@@ -31,7 +31,9 @@ class FakeScreen implements HandsScreen {
   @override
   Stream<bool> get speaking => speakingIn.stream;
   @override
-  Stream<({int? bar, int? over})> get views => const Stream.empty();
+  Stream<HandsViews> get views => const Stream.empty();
+  @override
+  Stream<String> get side => const Stream.empty();
   @override
   Future<void> bar({required bool on}) async => did.add('bar $on');
   @override
@@ -42,23 +44,52 @@ class FakeScreen implements HandsScreen {
   @override
   Future<void> over({required bool on, List<Box> solid = const []}) async => did.add('over $on');
   @override
-  Future<({MacShot shot, double width, double height})> picture() async {
+  Future<({MacShot shot, double width, double height, Box? of})> picture({
+    Box? box,
+    bool sharp = false,
+  }) async {
     pictures++;
+    boxes.add(box);
     if (cannotSee case final e?) throw e;
-    return (shot: (jpeg: Uint8List(3), width: 1000, height: 500), width: 2000.0, height: 1000.0);
+    return (
+      shot: (jpeg: Uint8List.fromList([pictures]), width: 1000, height: 500),
+      width: 2000.0,
+      height: 1000.0,
+      of: null,
+    );
   }
 
   int pictures = 0;
+  final boxes = <Box?>[];
   @override
   Future<Box?> barBox() async => (x: 500.0, y: 30.0, w: 460.0, h: 120.0);
   @override
   Future<void> aside(String to) async => did.add('aside $to');
   @override
+  Future<({double width, double height})?> screenSize() async => (width: 2000.0, height: 1000.0);
+  @override
   Future<void> size(double width, double height) async {}
+  @override
+  HandsVoice lastVoice = (score: null, id: null, seconds: 0);
+  final confirmed = <int>[];
+  @override
+  Future<Map<String, Object?>> voice() async => const {'known': false};
+  @override
+  Future<String?> voiceRecord({required bool on}) async => null;
+  @override
+  Future<void> voiceForget() async {}
+  @override
+  Future<void> voiceConfirm(int id) async => confirmed.add(id);
   @override
   Future<void> away() async => did.add('away');
   @override
   Future<void> takeKeys() async {}
+  @override
+  Future<void> front() async {}
+  @override
+  Future<void> takeKeysForYou() async {}
+  @override
+  Future<void> youSize(double width, double height) async {}
   @override
   Future<void> drag() async {}
 }

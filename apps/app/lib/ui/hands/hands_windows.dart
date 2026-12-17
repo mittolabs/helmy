@@ -7,21 +7,25 @@ import '../../data/repositories/hands_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/services/desktop_service.dart';
 import '../../data/services/hands/hands_screen.dart';
+import '../../routing/nav_history.dart';
+import '../../routing/settings_route.dart';
 import '../core/ashlar/app.dart';
 import '../core/ashlar/theme.dart';
 import '../core/helmy_look.dart';
 import '../core/key_bindings.dart';
+import '../settings/view_models/settings_view_model.dart';
 import 'hands_bar.dart';
 import 'hands_drawings.dart';
+import 'hands_you.dart';
 
 /// Hands' own keys, unless the person chose others.
 KeyBinding handsKeyOf(String saved) =>
     (saved.isEmpty ? null : KeyBinding.parse(saved)) ??
     KeyBinding(key: KeyBinding.space, shift: true, alt: true);
 
-/// The bar and the drawings, in the windows the desktop made for them
-/// (Hands.swift), drawn by the one engine beside Helmy's other windows.
-List<Widget> handsViews(BuildContext context, ({int? bar, int? over}) ids) {
+/// Helmy (the bar), the drawings and the person's orb, in the windows the desktop made for
+/// them (Hands.swift), drawn by the one engine beside Helmy's other windows.
+List<Widget> handsViews(BuildContext context, HandsViews ids) {
   final views = WidgetsBinding.instance.platformDispatcher;
   return [
     if (ids.bar case final id? when views.view(id: id) != null)
@@ -35,6 +39,12 @@ List<Widget> handsViews(BuildContext context, ({int? bar, int? over}) ids) {
         key: ValueKey('hands-over-$id'),
         view: views.view(id: id)!,
         child: const _Clear(child: _Over()),
+      ),
+    if (ids.you case final id? when views.view(id: id) != null)
+      View(
+        key: ValueKey('hands-you-$id'),
+        view: views.view(id: id)!,
+        child: const _Clear(child: _You()),
       ),
   ];
 }
@@ -74,14 +84,24 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screen = context.read<HandsScreen>();
-    return HandsBar(
-      hands: context.read<HandsRepository>(),
-      shortcut: handsKeyOf(context.watch<SettingsRepository>().settings.handsKey).label,
-      onSize: (s) => unawaited(screen.size(s.width, s.height)),
-      onDrag: () => unawaited(screen.drag()),
-      onFix: (code) => unawaited(
-        context.read<DesktopService>().open(
-          'x-apple.systempreferences:com.apple.preference.security?${_panes[code] ?? ''}',
+    return StreamBuilder<String>(
+      stream: screen.side,
+      builder: (context, side) => HandsBar(
+        left: side.data == 'left',
+        hands: context.read<HandsRepository>(),
+        shortcut: handsKeyOf(context.watch<SettingsRepository>().settings.handsKey).label,
+        onSize: (s) => unawaited(screen.size(s.width, s.height)),
+        onDrag: () => unawaited(screen.drag()),
+        onConnections: () {
+          unawaited(screen.front());
+          if (NavHistory.current?.router case final router?) {
+            openSettings(router, SettingsSection.agents);
+          }
+        },
+        onFix: (code) => unawaited(
+          context.read<DesktopService>().open(
+            'x-apple.systempreferences:com.apple.preference.security?${_panes[code] ?? ''}',
+          ),
         ),
       ),
     );
@@ -92,8 +112,33 @@ class _Over extends StatelessWidget {
   const _Over();
 
   @override
-  Widget build(BuildContext context) => HandsDrawings(
-    hands: context.read<HandsRepository>(),
-    pace: context.watch<SettingsRepository>().settings.handsSpeed.pause,
-  );
+  Widget build(BuildContext context) {
+    final screen = context.read<HandsScreen>();
+    return HandsDrawings(
+      hands: context.read<HandsRepository>(),
+      pace: context.watch<SettingsRepository>().settings.handsSpeed.pause,
+      look: () async {
+        try {
+          return (await screen.picture(sharp: true)).shot.jpeg;
+        } on Object {
+          // No picture, no zoom: the glove and the selection still show it.
+          return null;
+        }
+      },
+    );
+  }
+}
+
+class _You extends StatelessWidget {
+  const _You();
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = context.read<HandsScreen>();
+    return HandsYou(
+      hands: context.read<HandsRepository>(),
+      onSize: (s) => unawaited(screen.youSize(s.width, s.height)),
+      onKeys: () => unawaited(screen.takeKeysForYou()),
+    );
+  }
 }

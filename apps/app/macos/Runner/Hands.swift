@@ -13,6 +13,8 @@ final class Hands: NSObject {
 
   private var bar: HandsPanel?
   private var over: HandsPanel?
+  /// The person's orb, in the bottom right corner.
+  private var you: HandsPanel?
   private var monitors: [Any] = []
   private var hotKey: EventHotKeyRef?
   private var hotKeyHandler: EventHandlerRef?
@@ -23,7 +25,7 @@ final class Hands: NSObject {
 
   /// Its windows, kept out of the pictures an agent is given.
   static var windowNumbers: [CGWindowID] {
-    [shared.bar, shared.over].compactMap { $0 }.map { CGWindowID($0.windowNumber) }
+    [shared.bar, shared.over, shared.you].compactMap { $0 }.map { CGWindowID($0.windowNumber) }
   }
 
   func attach(to engine: FlutterEngine) {
@@ -47,8 +49,16 @@ final class Hands: NSObject {
         self.away()
         result(nil)
       case "takeKeys":
-        self.bar?.makeKeyAndOrderFront(nil)
-        if let v = self.bar?.flutter { self.bar?.makeFirstResponder(v.view) }
+        let p = a["which"] as? String == "you" ? self.you : self.bar
+        p?.makeKeyAndOrderFront(nil)
+        if let v = p?.flutter { p?.makeFirstResponder(v.view) }
+        result(nil)
+      case "youSize":
+        self.resize(.you, to: NSSize(width: a["w"] as? Double ?? 80, height: a["h"] as? Double ?? 80))
+        result(nil)
+      case "front":
+        HelmyWindow.show()
+        NSApp.activate(ignoringOtherApps: true)
         result(nil)
       case "giveKeys":
         self.bar?.resignKey()
@@ -63,7 +73,10 @@ final class Hands: NSObject {
       case "listen":
         if a["on"] as? Bool == true {
           Dictation.shared.start(goesOn: true, names: a["names"] as? [String] ?? [], tell: { [weak self] text, last in
-            self?.channel?.invokeMethod("heard", arguments: ["text": text, "final": last])
+            let v = Dictation.shared.voice
+            self?.channel?.invokeMethod("heard", arguments: [
+              "text": text, "final": last, "voice": v.score.map { Double($0) } as Any, "voiceId": v.id as Any, "voiceSeconds": v.seconds,
+            ])
           }, speaking: { [weak self] on in
             self?.channel?.invokeMethod("speaking", arguments: ["on": on])
           }) { result($0) }
@@ -79,6 +92,20 @@ final class Hands: NSObject {
         self.asideTo = a["to"] as? String
         self.place(animate: true)
         result(nil)
+      case "voice":
+        result(VoicePrint.shared.about)
+      case "voiceForget":
+        VoicePrint.shared.forget()
+        result(nil)
+      case "voiceConfirm":
+        if let id = a["id"] as? Int { VoicePrint.shared.confirm(id) }
+        result(nil)
+      case "voiceRecord":
+        if a["on"] as? Bool == true {
+          result(VoiceRecorder.shared.start())
+        } else {
+          VoiceRecorder.shared.stop { result($0) }
+        }
       case "screen":
         let b = CGDisplayBounds(CGMainDisplayID())
         result([b.width, b.height])
@@ -139,6 +166,7 @@ final class Hands: NSObject {
     channel?.invokeMethod("views", arguments: [
       "bar": bar?.flutter.map { Int($0.viewIdentifier) } as Any,
       "over": over?.flutter.map { Int($0.viewIdentifier) } as Any,
+      "you": you?.flutter.map { Int($0.viewIdentifier) } as Any,
     ])
   }
 
@@ -151,21 +179,37 @@ final class Hands: NSObject {
     }
     place()
     bar?.orderFrontRegardless()
+    if you == nil {
+      you = panel(NSRect(x: 0, y: 0, width: 80, height: 80), level: .statusBar)
+      tellViews()
+    }
+    placeYou()
+    you?.orderFrontRegardless()
     watch(true)
+  }
+
+  /// The person's orb keeps the bottom right corner, over the Dock's height, whatever its size.
+  private func placeYou(_ size: NSSize? = nil) {
+    guard let you, let screen = Hands.mainScreen else { return }
+    let f = screen.visibleFrame, w = size?.width ?? you.frame.width, h = size?.height ?? you.frame.height
+    if abs(you.frame.width - w) < 1, abs(you.frame.height - h) < 1, abs(you.frame.minX - (f.maxX - w - 8)) < 1 { return }
+    you.setFrame(NSRect(x: f.maxX - w - 8, y: f.minY + 8, width: w, height: h), display: true)
   }
 
   private func hideBar() {
     bar?.orderOut(nil)
+    you?.orderOut(nil)
     watch(false)
   }
 
   /// Which top corner it is kept in: left, center or right.
   private var corner: String {
-    get { UserDefaults.standard.string(forKey: "helmy.hands.corner") ?? "center" }
-    set { UserDefaults.standard.set(newValue, forKey: "helmy.hands.corner") }
+    get { UserDefaults.standard.string(forKey: "helmy.hands.side") ?? "right" }
+    set { UserDefaults.standard.set(newValue, forKey: "helmy.hands.side") }
   }
 
   private var placing = false
+  private var toldSide: String?
 
   /// Where the agent moved it, for now: the person's own choice is kept.
   private var asideTo: String?
@@ -178,12 +222,44 @@ final class Hands: NSObject {
     placing = true
     bar.setFrame(NSRect(x: x, y: f.maxY - h - 4, width: w, height: h), display: true, animate: animate)
     placing = false
+    // His line goes to the side of him with the room: on the left, to his right.
+    if at != toldSide {
+      toldSide = at
+      channel?.invokeMethod("side", arguments: ["at": at])
+    }
   }
 
   private func size(width: Double, height: Double) {
     guard let bar else { return }
     if abs(bar.frame.width - width) < 1, abs(bar.frame.height - height) < 1 { return }
-    place(NSSize(width: width, height: height))
+    resize(.bar, to: NSSize(width: width, height: height))
+  }
+
+  // Resizing a window lays its Flutter view out again inside the resize, and that layout
+  // can send a new size (an animation's next frame) before the resize returns. Applied there,
+  // resizes nested until AppKit aborted the app at 63 deep (2026-12-16). So a size that comes
+  // during a resize waits, and is applied after it, one at a time.
+  private enum Sized { case bar, you }
+  private var sizing: Set<Sized> = []
+  private var waiting: [Sized: NSSize] = [:]
+
+  private func resize(_ which: Sized, to size: NSSize) {
+    waiting[which] = size
+    if sizing.contains(which) { return }
+    sizing.insert(which)
+    var rounds = 0
+    while let next = waiting.removeValue(forKey: which), rounds < 4 {
+      rounds += 1
+      which == .bar ? place(next) : placeYou(next)
+    }
+    sizing.remove(which)
+    // Still more: the rest on the next turn of the run loop, not in this one.
+    if waiting[which] != nil {
+      DispatchQueue.main.async { [weak self] in
+        guard let self, let next = self.waiting.removeValue(forKey: which) else { return }
+        self.resize(which, to: next)
+      }
+    }
   }
 
   /// Let go of, it goes to the nearest of its three places.
@@ -264,6 +340,8 @@ final class Hands: NSObject {
       channel?.invokeMethod("stop", arguments: nil)
     } else {
       lastEsc = Date()
+      // Once: a pen in the person's hand is put down.
+      channel?.invokeMethod("esc", arguments: nil)
     }
   }
 

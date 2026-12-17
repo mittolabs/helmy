@@ -81,6 +81,7 @@ import '../data/repositories/project_repository.dart';
 import '../data/services/webhooks.dart';
 import '../data/repositories/stash_repository.dart';
 import '../data/repositories/lesson_repository.dart';
+import '../data/services/hands/for_me.dart';
 import '../data/services/learner.dart';
 import '../data/services/approvals.dart';
 import '../domain/models/chat_item.dart';
@@ -280,6 +281,7 @@ List<SingleChildWidget> providers(Loaded loaded) => [
         meter: context.read(),
         settings: () => loaded.settings.settings,
         // HELMY_HANDS_PID keeps it to one app, for trying it while developing.
+        forMe: ForMe(model: () => loaded.settings.settings.ollamaModel),
         lessons: context.read(),
         learner: Learner(context.read(), context.read(), (id) => loaded.settings.settings.uses(id)),
         driver: MacHands(only: int.tryParse(Platform.environment['HELMY_HANDS_PID'] ?? '')),

@@ -424,6 +424,11 @@ class const AppSettings({
   /// Whether Hands listens as soon as it opens.
   final bool handsListens = true,
 
+  /// Whether what the model on this computer judges was not meant for Hands
+  /// is set aside, not sent.
+  ///
+  /// Off by default: on, it set aside real requests twice (2026-12-16).
+  final bool handsSkipsAside = false,
 
   /// Whether Hands chats are kept on this computer, to be read back.
   final bool handsKeeps = true,
@@ -685,6 +690,7 @@ class const AppSettings({
     bool? handsAsks,
     bool? handsKeeps,
     bool? handsListens,
+    bool? handsSkipsAside,
     String? handsNote,
     EnginePin? Function()? handsPin,
     bool? snapshotFlash,
@@ -786,6 +792,7 @@ class const AppSettings({
     handsAsks: handsAsks ?? this.handsAsks,
     handsKeeps: handsKeeps ?? this.handsKeeps,
     handsListens: handsListens ?? this.handsListens,
+    handsSkipsAside: handsSkipsAside ?? this.handsSkipsAside,
     handsNote: handsNote ?? this.handsNote,
     handsPin: handsPin == null ? this.handsPin : handsPin(),
     snapshotFlash: snapshotFlash ?? this.snapshotFlash,
@@ -890,6 +897,7 @@ class const AppSettings({
     'handsAsks': handsAsks,
     'handsKeeps': handsKeeps,
     'handsListens': handsListens,
+    'handsSkipsAside': handsSkipsAside,
     'handsNote': handsNote,
     'handsPin': handsPin?.toJson(),
     'snapshotFlash': snapshotFlash,
@@ -995,6 +1003,7 @@ class const AppSettings({
     handsAsks: json['handsAsks'] == true,
     handsKeeps: json['handsKeeps'] != false,
     handsListens: json['handsListens'] != false,
+    handsSkipsAside: json['handsSkipsAside'] == true,
     handsNote: json['handsNote'] as String? ?? '',
     handsPin: json['handsPin'] is Map
         ? EnginePin.fromJson((json['handsPin']! as Map).cast())
@@ -1122,6 +1131,8 @@ const restorableSettings = <String, List<String>>{
   'Ask first': ['handsAsks'],
   'Keep Hands chats': ['handsKeeps'],
   'Listen when it opens': ['handsListens'],
+  'Skip what is not for Hands': ['handsSkipsAside'],
+  'Your voice': [],
   'Your name': [],
   'Your addresses': [],
   'Workspaces': [],

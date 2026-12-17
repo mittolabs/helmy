@@ -114,3 +114,9 @@ Helmy is built with this open-source software. Written by
 | Tool | License | Used for |
 |---|---|---|
 | AXe | MIT | Taps and typing on iOS simulators |
+
+## Models Helmy downloads on request
+
+| Model | License | Used for |
+|---|---|---|
+| WeSpeaker VoxCeleb ResNet34-LM, through [pyannote](https://huggingface.co/pyannote/wespeaker-voxceleb-resnet34-LM), converted to Core ML by [Fluid Inference](https://huggingface.co/FluidInference/speaker-diarization-coreml) (`wespeaker_v2`, modified: 8-bit weights) | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) | Telling the person's voice from others in Hands, on this computer |

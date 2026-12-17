@@ -131,6 +131,20 @@ class _HandsPageState extends State<_HandsPage> {
             onChanged: (v) => vm.update(s.copyWith(handsListens: v)),
           ),
         ),
+        const _VoiceRow(),
+        _Row(
+          title: 'Skip what is not for Hands',
+          description:
+              'Talking to someone else, thinking aloud, a video: the model on this computer '
+              'judges each sentence, and what was not for Hands shows faintly with a way to send '
+              'it. Needs Ollama with a model of 2 GB or more. It can set aside a real request, so it '
+              'is off unless you turn it on.',
+          control: Switch(
+            value: s.handsSkipsAside,
+            semanticLabel: 'Skip what is not for Hands',
+            onChanged: (v) => vm.update(s.copyWith(handsSkipsAside: v)),
+          ),
+        ),
         _Row(
           title: 'Ask first',
           description:
