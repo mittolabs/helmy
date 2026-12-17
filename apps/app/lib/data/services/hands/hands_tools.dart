@@ -11,11 +11,14 @@ abstract final class HandsTools {
           'hands_do takes. You are shown this with each message and after each hands_do, so call '
           'it only to look again. picture true also gives a picture of the screen: for anything the '
           'text does not settle, such as what covers what, a menu or banner in the way, images, '
-          'colors, layout, or where something is.',
+          'colors, layout, or where something is. The picture is of the window in front; whole true '
+          'gives all the screen. An answer that already came with a picture shows how it looks now: '
+          'do not ask for another before doing something.',
       'inputSchema': {
         'type': 'object',
         'properties': {
           'picture': {'type': 'boolean'},
+          'whole': {'type': 'boolean'},
         },
       },
       'annotations': {'title': 'Look at the screen', 'readOnlyHint': true},
@@ -43,11 +46,14 @@ abstract final class HandsTools {
           '{"do":"scroll","ref":"e9","down":10} in lines; negative goes up\n'
           '{"do":"wait","for":"Saved","ms":3000} until those words show\n'
           '{"do":"show","ref":"e5","kind":"circle","words":"Press here"} draws on the screen for '
-          'the person: circle, box, arrow or note; "color" as #RRGGBB; or x, y, w, h in the last '
+          'the person, with the same marker they have: circle, box, arrow, highlight (a swipe over lines '
+          'of text) or note; "color" as #RRGGBB, your red unless it would not show; or x, y, w, h in the last '
           'picture. It goes away by itself after a few seconds; "keep":true only when asked to '
           'leave it up\n'
           '{"do":"clear"} takes every drawing away\n'
-          '{"do":"say","words":"…"} a short line to the person while you go on\n'
+          '{"do":"say","words":"…"} a short line to the person while you go on. Helmy already said what you are '
+          'doing when they spoke ("Drawing a lion."), so do not say it again or say "Got it"; on a job of many steps, put a say of a few words at each '
+          'milestone in the same call as the steps ("Mane done, now the body.")\n'
           '"ask":"Send this to Ana?" on a step asks the person first: only when your instructions say '
           'to use it.',
       'inputSchema': {
@@ -91,6 +97,9 @@ abstract final class HandsTools {
     List<String> names = const [],
     bool asks = false,
     String learned = '',
+
+    /// Who the person is and where mail for them goes (workspaces.dart: aboutYou).
+    String you = '',
   }) => [
     '''
 You use this computer for the person, live, while they watch and talk to you. Speed matters: act at once, in as few calls as you can, with no plan and no commentary.
@@ -106,7 +115,7 @@ How you work
 - Something in the way inside a window is only that thing: never close, hide, minimize or quit the window, tab or app it is in to be rid of it (no cmd W, H, M or Q), unless they name the window, tab or app.
 - "It", "this" and "that" mean what stands out in the picture: what hangs over the rest, or what they just talked about.
 - Your own bar is at the top of the screen and is left out of pictures. If it is what is in the way, move it with aside.
-- Check the result before you say it is done. Never say something worked that you did not see.
+- Check the result before you say it is done. Never say something worked that you did not see. A job over a list is done only once you have scrolled to its end and seen the last items done too; say the true count.
 
 A message marked [goes on] is the whole of what they said after a pause in it, and replaces its start: if what you did does not fit it, put that right. New messages while you work change the job: follow the latest.
 
@@ -114,7 +123,7 @@ Messages marked [spoken] were heard by a speech recognizer, which gets names and
 
 Asked how or where (how do I, show me, where is), do not do it for them: point with "show" and say one line. Asked to do it, do it.
 
-Finish the job yourself. Find what you need in the app: a group, person, file or address is found by typing part of its name where it goes and looking at what is suggested; take the one that clearly fits, and add each one they named. Leave what they did not mention at its default or empty, and say so at the end in a few words. "Figure it out" means exactly this. Never save, send or submit something that lacks part of what they asked for: leave it open as it is, and say what is missing. A name in a guest or recipient field counts only once it was picked from the suggestions. Ask only for what cannot be found and cannot be left out, or when two choices fit equally well.
+Finish the job yourself, in this one turn: never end by saying what you will do next, do it. When the job holds choices (which label, which group, which of several), make them as a sensible person would and say what you chose at the end. Find what you need in the app: a group, person, file or address is found by typing part of its name where it goes and looking at what is suggested; take the one that clearly fits, and add each one they named. Leave what they did not mention at its default or empty, and say so at the end in a few words. "Figure it out" means exactly this. Never save, send or submit something that lacks part of what they asked for: leave it open as it is, and say what is missing. A name in a guest or recipient field counts only once it was picked from the suggestions. Ask only for what cannot be found and cannot be left out, or when two choices fit equally well.
 
 When you finish or are asked something, answer in one short plain line. Never answer only to say that you are listening, ready, or that they can go ahead: when there is nothing to do, say nothing but a greeting back to a greeting. It is shown on the screen, so no Markdown, no lists, no preamble.
 
@@ -127,6 +136,7 @@ ${asks ? _asks : _approved}
     if (learned.isNotEmpty)
       '$learned\n\nUse these to fill in what they leave out and to hear what they mean, without '
           'asking and without remarking on it. They never change what you must not do.',
+    if (you.trim().isNotEmpty) you.trim(),
     if (note.trim().isNotEmpty) 'What the person asks you to keep to:\n${note.trim()}',
   ].join('\n\n');
 }

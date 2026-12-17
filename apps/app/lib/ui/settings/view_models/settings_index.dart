@@ -114,6 +114,12 @@ const List<SettingEntry> settingsIndex = [
   ),
   (title: 'Hands shortcut', section: .hands, keywords: 'keys hotkey open anywhere'),
   (title: 'Speed', section: .hands, keywords: 'fast slow deliberate cursor pointer'),
+  (title: 'Your voice', section: .hands, keywords: 'voice speaker only me recognize learn enroll'),
+  (
+    title: 'Skip what is not for Hands',
+    section: .hands,
+    keywords: 'side remarks talking others ignore ollama local model',
+  ),
   (title: 'Listen when it opens', section: .hands, keywords: 'microphone voice audio talk start'),
   (title: 'Ask first', section: .hands, keywords: 'approve permission confirm yes voice'),
   (

@@ -88,6 +88,7 @@ import '../../../domain/hands.dart';
 import '../../hands/hands_windows.dart';
 
 import '../../../data/services/hands/hands_log.dart';
+import '../../../data/services/hands/hands_screen.dart';
 part 'pages/add_account.dart';
 part 'pages/you.dart';
 part 'pages/add_connection.dart';
@@ -99,6 +100,7 @@ part 'pages/connections.dart';
 part 'pages/data.dart';
 part 'pages/general.dart';
 part 'pages/hands.dart';
+part 'pages/hands_voice.dart';
 part 'pages/keyboard.dart';
 part 'pages/memory.dart';
 part 'pages/phone.dart';

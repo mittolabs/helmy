@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:helmy/data/services/mac/mac_actions.dart';
+import 'package:helmy/domain/hands.dart' show Box;
 import 'package:helmy/data/services/mac/mac_control.dart';
 import 'package:helmy/data/services/mac/mac_tools.dart';
 
@@ -17,7 +18,7 @@ class FakeNative implements MacNative {
   set onStop(void Function()? f) => stopper = f;
 
   @override
-  Future<MacShot> shot({int maxWidth = 1280, double quality = .7}) async {
+  Future<MacShot> shot({int maxWidth = 1280, double quality = .7, Box? box}) async {
     if (!record) throw const MacUseTrouble('record', 'Screen Recording is not allowed.');
     return (jpeg: Uint8List.fromList([1, 2, 3]), width: maxWidth, height: maxWidth * 5 ~/ 8);
   }

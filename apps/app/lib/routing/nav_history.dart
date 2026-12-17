@@ -12,6 +12,9 @@ class NavHistory extends ChangeNotifier {
   }
 
   final GoRouter _router;
+
+  /// The app's router, for windows outside the main one (Hands) to open a page in it.
+  GoRouter get router => _router;
   final List<String> _trail = [];
   int _at = -1;
 

@@ -1046,6 +1046,15 @@ final class Dictation {
   private var goesOn = false
   private var tell: (String, Bool) -> Void = Dictation.toChat
   private var speaking: (Bool) -> Void = { _ in }
+
+  /// For Hands: the sound, to tell whose voice a sentence was in, and where
+  /// the sentence being said began in it.
+  let sound = HeardSound()
+  private var began = 0
+
+  /// How much the last sentence told sounded like the person (VoicePrint),
+  /// and its id there: nil when it could not tell.
+  private(set) var voice: (score: Float?, id: Int?, seconds: Double) = (nil, nil, 0)
   private static let toChat: (String, Bool) -> Void = { text, last in
     Notifier.shared.tell("dictation", ["text": text, "final": last])
   }
@@ -1097,12 +1106,24 @@ final class Dictation {
         self.waitForQuiet()
       }
       if self.goesOn {
-        words.speaking = { [weak self] in self?.speaking($0) }
+        words.speaking = { [weak self] on in
+          guard let self else { return }
+          // A little before: the voice was heard a moment before it was told.
+          if on { self.began = max(0, self.sound.now - 8_000) }
+          self.speaking(on)
+        }
         words.ended = { [weak self] text in
           guard let self, self.newer === words else { return }
           self.quiet?.invalidate()
           self.said = ""
-          self.tell(text, true)
+          let heard = self.sound.since(self.began)
+          self.began = self.sound.now
+          VoicePrint.shared.check(heard) { [weak self] score, id, seconds in
+            guard let self, self.newer === words else { return }
+            self.voice = (score, id, seconds)
+            self.tell(text, true)
+            self.voice = (nil, nil, 0)
+          }
         }
       }
       words.failed = { [weak self] _ in
@@ -1114,7 +1135,12 @@ final class Dictation {
         if self.listen() != nil { self.stop() }
       }
       self.newer = words
-      let why = self.openMicrophone { words.append($0) }
+      self.sound.clear()
+      let sound = self.sound, hands = self.goesOn
+      let why = self.openMicrophone { b in
+        words.append(b)
+        if hands { sound.append(b) }
+      }
       words.filtered = self.filtered
       if why != nil { self.stop() }
       done(why)
@@ -1632,7 +1658,10 @@ enum ScreenShare {
       case "input":
         result(input(args))
       case "shot":
-        shot(maxWidth: args["maxWidth"] as? Int ?? 1280, quality: args["quality"] as? Double ?? 0.7, result)
+        shot(
+          maxWidth: args["maxWidth"] as? Int ?? 1280, quality: args["quality"] as? Double ?? 0.7,
+          box: (args["box"] as? [Double]).flatMap { $0.count == 4 ? CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) : nil },
+          result)
       case "agentMark":
         if let text = args["text"] as? String { ShareMark.agent.show(text) } else { ShareMark.agent.hide() }
         result(nil)
@@ -1678,7 +1707,8 @@ enum ScreenShare {
 
   /// One picture of the main screen, JPEG at most maxWidth pixels wide, with
   /// its size; or a FlutterError: "record" when Screen Recording is not allowed.
-  static func shot(maxWidth: Int, quality: Double, _ result: @escaping FlutterResult) {
+  /// [box]: only that part of the screen, in points from its top left.
+  static func shot(maxWidth: Int, quality: Double, box: CGRect? = nil, _ result: @escaping FlutterResult) {
     guard #available(macOS 14.0, *) else {
       return result(FlutterError(code: "old", message: "Seeing the screen needs macOS 14 or later.", details: nil))
     }
@@ -1692,9 +1722,11 @@ enum ScreenShare {
         guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first
         else { throw NSError(domain: "helmy", code: 1, userInfo: [NSLocalizedDescriptionKey: "No screen to see."]) }
         let config = SCStreamConfiguration()
-        let width = min(Double(maxWidth), Double(display.width) * scale)
+        let part = box ?? CGRect(x: 0, y: 0, width: display.width, height: display.height)
+        if box != nil { config.sourceRect = part }
+        let width = min(Double(maxWidth), Double(part.width) * scale)
         config.width = Int(width)
-        config.height = Int(width * Double(display.height) / Double(display.width))
+        config.height = Int(width * Double(part.height) / Double(part.width))
         config.showsCursor = true
         let image = try await SCScreenshotManager.captureImage(
           contentFilter: SCContentFilter(

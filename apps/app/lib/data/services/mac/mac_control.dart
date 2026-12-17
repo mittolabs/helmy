@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../../domain/hands.dart' show Box;
+
 /// One picture of this Mac's screen, and its size in pixels.
 typedef MacShot = ({Uint8List jpeg, int width, int height});
 
@@ -10,7 +12,8 @@ typedef MacShot = ({Uint8List jpeg, int width, int height});
 abstract class MacNative {
   /// A picture of the main screen, at most [maxWidth] wide. Throws
   /// [MacUseTrouble] with "record" when Screen Recording is not allowed.
-  Future<MacShot> shot({int maxWidth = 1280, double quality = .7});
+  /// [box]: only that part of the screen, in points from its top left.
+  Future<MacShot> shot({int maxWidth = 1280, double quality = .7, Box? box});
 
   /// Posts input, as the screen share's `input` takes it. Null when done;
   /// "accessibility", "person" or what went wrong otherwise.
@@ -49,11 +52,12 @@ class ChannelMacNative implements MacNative {
   set onStop(void Function()? f) => _onStop = f;
 
   @override
-  Future<MacShot> shot({int maxWidth = 1280, double quality = .7}) async {
+  Future<MacShot> shot({int maxWidth = 1280, double quality = .7, Box? box}) async {
     try {
       final r = await _ch.invokeMapMethod<String, Object?>('shot', {
         'maxWidth': maxWidth,
         'quality': quality,
+        if (box != null) 'box': [box.x, box.y, box.w, box.h],
       });
       return (
         jpeg: r!['data']! as Uint8List,

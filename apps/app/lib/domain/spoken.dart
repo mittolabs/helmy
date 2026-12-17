@@ -14,6 +14,9 @@ final _thanked = RegExp(
   r'^((?:okay|ok|thanks|thank you)[,.]? )' + _heardAs + r'(?=[.?!]?$)',
   caseSensitive: false,
 );
+
+/// Called at the end: "It is for you, Elmy."
+final _calledLast = RegExp(r'(, )' + _heardAs + r'(?=[.?!]?$)', caseSensitive: false);
 final _opened = RegExp(
   r'\b((?:open|launch|quit|restart) )' + _heardAs + r'\b',
   caseSensitive: false,
@@ -24,7 +27,7 @@ final _opened = RegExp(
 /// write this" stays as it is, and so does someone called Elmi.
 String withHelmy(String heard) {
   var s = heard.replaceAll(_never, 'Helmy');
-  for (final r in [_greeted, _called, _thanked, _opened]) {
+  for (final r in [_greeted, _called, _thanked, _calledLast, _opened]) {
     s = s.replaceFirstMapped(r, (m) => '${m[1]}Helmy');
   }
   return s;

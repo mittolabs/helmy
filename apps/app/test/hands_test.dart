@@ -17,6 +17,7 @@ const mail = WindowView(
   app: 'Mail',
   appId: 'com.apple.mail',
   title: 'New message',
+  box: (x: 100, y: 100, w: 800, h: 600),
   controls: [
     Control(ref: 'e1', role: 'field', name: 'To', box: box),
     Control(ref: 'e2', role: 'button', name: 'Send', box: box),
@@ -94,6 +95,22 @@ void main() {
     expect(mail.text, contains('the person types this'));
   });
 
+  test('an answer that only says what comes next is told from one that is done', () {
+    expect(
+      saysUnfinished('I haven’t labeled anything yet. Next I’ll pick the marketing mail.'),
+      isTrue,
+    );
+    expect(saysUnfinished('Not done yet: the search is open.'), isTrue);
+    for (final done in [
+      'Brave is open on your Gmail chat page.',
+      'Added Backend, Mobile, QA, and Security to tomorrow’s scrum; invitations weren’t sent.',
+      "I'll keep that in mind.",
+      'Opened your calendar in Brave.',
+    ]) {
+      expect(saysUnfinished(done), isFalse, reason: done);
+    }
+  });
+
   test('a word that means stop is told from a sentence with it in', () {
     expect(meansStop('Stop!'), isTrue);
     expect(meansStop('stop the timer'), isFalse);
@@ -107,6 +124,7 @@ void main() {
     expect(withHelmy('Okay, help me.'), 'Okay, Helmy.');
     expect(withHelmy('Open help me and start a new chat'), 'Open Helmy and start a new chat');
     expect(withHelmy('tell Helmi to wait'), 'tell Helmy to wait');
+    expect(withHelmy('It is for you, Elmy.'), 'It is for you, Helmy.');
     for (final plain in [
       'help me write an email to Elmi',
       'Help me.',
@@ -116,6 +134,23 @@ void main() {
     ]) {
       expect(withHelmy(plain), plain);
     }
+  });
+
+  test('a long window is listed up to a limit, and a count in its title is no new window', () {
+    final many = [
+      for (var i = 0; i < 1000; i++) Control(ref: 'e$i', role: 'row', name: 'Message number $i'),
+    ];
+    final v = WindowView(pid: 1, app: 'Brave', appId: 'b', title: 'Inbox (8,207)', controls: many);
+    expect(v.text.length, lessThan(WindowView.most + 200));
+    expect(v.text, contains('more controls not listed'));
+    final next = WindowView(
+      pid: 1,
+      app: 'Brave',
+      appId: 'b',
+      title: 'Inbox (8,208)',
+      controls: many,
+    );
+    expect(next.since(v), startsWith('Nothing changed'));
   });
 
   test('what changes by itself is not news: other tabs, and memory counts', () {
@@ -171,6 +206,7 @@ void main() {
         quiet: const Duration(milliseconds: 120),
         settle: const Duration(milliseconds: 2),
         patience: const Duration(seconds: 1),
+        freshAfter: const Duration(milliseconds: 300),
       );
     });
     tearDown(() => hands.dispose());
@@ -184,7 +220,7 @@ void main() {
       await told();
       expect(engine.launch!.only, contains('You use this computer'));
       expect(engine.launch!.sessionId, 'hands');
-      expect(engine.launch!.model, 'haiku');
+      expect(engine.launch!.model, 'sonnet');
       expect(
         engine.runs.single.sent.single,
         allOf(startsWith('write to Ana'), contains('e2 button "Send"')),
@@ -329,6 +365,148 @@ void main() {
       await hands.tell('Go ahead.');
       await shut();
       expect(driver.did, ['key cmd+w']);
+    });
+
+    test('its bar moves off what it is about to click', () async {
+      settings = const AppSettings(handsListens: false, handsSpeed: HandsSpeed.fast);
+      await told();
+      await hands.call('hands_look', {'picture': true});
+      // The bar is at 500,30, 460 by 120 points; the picture is half size.
+      await hands.call(
+        'hands_do',
+        steps([
+          {'do': 'click', 'x': 350, 'y': 45},
+        ]),
+      );
+      expect(screen.did, contains('aside right'), reason: 'away from the side the click is on');
+    });
+
+    test('another voice is set aside, and sent if it was theirs after all', () async {
+      await hands.open();
+      await hands.listen(on: true);
+      final run = engine.runs.single;
+      screen.lastVoice = (score: .05, id: 4, seconds: 2.0);
+      screen.heardIn.add((text: 'Are you coming to dinner?', last: true));
+      await pumpEventQueue();
+      expect(run.sent, isEmpty);
+      final aside = hands.lines.single;
+      expect((aside.who, aside.why), (HandsWho.aside, 'Not your voice'));
+      await hands.sendAside(aside);
+      expect(run.sent.single, contains('Are you coming to dinner?'));
+      expect(screen.confirmed, [4]);
+      // Too short to tell: it goes.
+      run.end('Done.');
+      screen.lastVoice = (score: null, id: null, seconds: 0.4);
+      screen.heardIn.add((text: 'Close it.', last: true));
+      await pumpEventQueue();
+      expect(run.sent.last, contains('Close it.'));
+    });
+
+    test(
+      'a short sentence right after another voice is that voice too, and gets a polite no',
+      () async {
+        await hands.open();
+        await hands.listen(on: true);
+        final run = engine.runs.single;
+        // Long enough to be sure: someone else.
+        screen.lastVoice = (score: .11, id: 1, seconds: 2.0);
+        screen.heardIn.add((text: 'Continue drawing.', last: true));
+        await pumpEventQueue();
+        // Too short to be sure, a moment later: still them (2026-12-16, a sister's cat).
+        screen.lastVoice = (score: .2, id: 2, seconds: .9);
+        screen.heardIn.add((text: 'And a cat.', last: true));
+        await pumpEventQueue();
+        expect(run.sent, isEmpty);
+        expect(hands.lines.where((l) => l.who == .aside).map((l) => l.text), [
+          'Continue drawing.',
+          'And a cat.',
+        ]);
+        // One polite no, not one for each.
+        expect(hands.lines.where((l) => l.who == .agent).map((l) => l.text), [
+          'Sorry, I only take requests from the person I know.',
+        ]);
+        // Stop is anyone's.
+        screen.lastVoice = (score: .05, id: 3, seconds: 2.0);
+        screen.heardIn.add((text: 'Stop.', last: true));
+        await pumpEventQueue();
+        expect(hands.lines.where((l) => l.who == .aside), hasLength(2));
+        // The person, short but sure: theirs again.
+        screen.lastVoice = (score: .6, id: 4, seconds: .8);
+        screen.heardIn.add((text: 'Draw a dog.', last: true));
+        await pumpEventQueue();
+        expect(run.sent.single, contains('Draw a dog.'));
+      },
+    );
+
+    test('he says at once what he heard, before the agent has thought', () {
+      expect(acknowledge('Draw a lion.'), 'Drawing a lion.');
+      expect(acknowledge('Clear this drawing.'), 'Clearing this drawing.');
+      expect(acknowledge('Can you open my mail?'), 'Opening your mail.');
+      expect(acknowledge('Helmy, put it in Billing please'), 'Putting it in Billing.');
+      expect(acknowledge('Look at it.'), 'Looking at it.');
+      // Wishes are requests too.
+      expect(acknowledge('I want to draw a lion.'), 'Drawing a lion.');
+      expect(acknowledge("Let's do the receipts."), 'Doing the receipts.');
+      // A thing wanted or added.
+      expect(acknowledge("I'd like a lion."), 'A lion, coming up.');
+      expect(acknowledge('And a cat.'), 'A cat, coming up.');
+      expect(acknowledge('Pin my notes.'), 'Pinning your notes.');
+      // Nothing real to say back: nothing, not "Got it" (the owner, 2026-12-16).
+      expect(acknowledge('Why are you not doing it?'), isNull);
+      expect(acknowledge('Still.'), isNull);
+    });
+
+    test('a greeting is answered at once, here, with no turn spent', () async {
+      await hands.open();
+      await hands.tell('Hey, Helmy.');
+      // Nothing went to the agent.
+      expect(engine.runs.expand((r) => r.sent), isEmpty);
+      expect(hands.lines.last.text, 'Hey! What should we do?');
+      expect(greetingBack('Helmy?'), "I'm here.");
+      expect(greetingBack('Good morning Helmy'), 'Hey! What should we do?');
+      // More than a greeting: told on as usual.
+      expect(greetingBack('Hey Helmy, open my mail'), isNull);
+      await hands.tell('Hey Helmy, open my mail.');
+      expect(engine.runs.expand((r) => r.sent).single, contains('open my mail'));
+    });
+
+    test('words that ask Hands for something are told from talk', () {
+      expect(soundsLikeARequest('And a cat.'), isFalse);
+      expect(soundsLikeARequest('Draw a cat.'), isTrue);
+      expect(soundsLikeARequest('Can you open the mail?'), isTrue);
+      expect(soundsLikeARequest('Helmy, a cat please'), isTrue);
+      expect(soundsLikeARequest('Are you coming to dinner?'), isFalse);
+    });
+
+    test('a picture is of the window in front, and not taken twice for nothing', () async {
+      await told();
+      await hands.call('hands_look', {'picture': true});
+      expect(screen.boxes.last, isNotNull);
+      final again = await hands.call('hands_look', {'picture': true});
+      expect(screen.pictures, 1);
+      expect(text(again), contains('is how it looks now'));
+      expect(
+        (again['content']! as List).whereType<Map>().where((p) => p['type'] == 'image'),
+        isEmpty,
+      );
+      await hands.call('hands_look', {'picture': true, 'whole': true});
+      expect(screen.boxes.last, isNull);
+    });
+
+    test('a new job after a quiet while gets a new thread, told what came lately', () async {
+      await told('open my notes');
+      engine.runs.single.end('Opened Notes.');
+      await hands.tell('add milk');
+      expect(engine.runs, hasLength(1), reason: 'straight after, it is the same job');
+      engine.runs.single.end('Added.');
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await hands.tell('now the next one');
+      expect(engine.runs, hasLength(2));
+      expect(engine.runs.first.closed, isTrue);
+      expect(
+        engine.runs.last.sent.single,
+        allOf(contains('Lately'), contains('Person: add milk'), contains('now the next one')),
+      );
     });
 
     test('a window named earlier in the same job counts', () async {
@@ -521,14 +699,50 @@ void main() {
       expect(driver.did.last, 'press e2');
     });
 
-    test('giving up after only a look is sent back once, to try', () async {
+    test('giving up is sent back, a few times at most, to try', () async {
       await told('invite the backend team');
       await hands.call('hands_look', {'picture': true});
-      engine.runs.single.end('I couldn’t identify the groups.');
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-      expect(engine.runs.single.sent.last, contains('before trying all you could'));
+      for (var i = 0; i < 3; i++) {
+        engine.runs.single.end('I couldn’t identify the groups.');
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        expect(engine.runs.single.sent.last, contains('before trying all you could'));
+      }
       engine.runs.single.end('I couldn’t identify the groups.');
       expect(hands.state, HandsState.ready);
+    });
+
+    test('saying what it will do next is not stopping: it is told to go on', () async {
+      await told('sort out my inbox');
+      engine.runs.single.end('Next I’ll pick the marketing mail and label it Newsletters.');
+      await pumpEventQueue();
+      expect(engine.runs.single.sent.last, contains('Do what you said you would, now'));
+      expect(hands.lines.where((l) => l.text.startsWith('Next')), isEmpty);
+    });
+
+    test('all done, after several steps and no scrolling, is checked once', () async {
+      settings = const AppSettings(handsListens: false, handsSpeed: HandsSpeed.fast);
+      await told('label everything');
+      for (var i = 0; i < 3; i++) {
+        await hands.call(
+          'hands_do',
+          steps([
+            {'do': 'press', 'ref': 'e1'},
+          ]),
+        );
+      }
+      engine.runs.single.end('All 20 emails are labelled.');
+      await pumpEventQueue();
+      expect(engine.runs.single.sent.last, contains('scroll to the end'));
+      engine.runs.single.end('All 20 emails are labelled.');
+      await pumpEventQueue();
+      expect(hands.state, HandsState.ready, reason: 'only once');
+    });
+
+    test('told to decide, a question is answered by choosing', () async {
+      await told('make the decisions yourself');
+      engine.runs.single.end('Which label should the Google Meet mail go under?');
+      await pumpEventQueue();
+      expect(engine.runs.single.sent.last, contains('make the decisions yourself. Choose'));
     });
 
     test('past half the plan it asks once, and keeps what was said', () async {

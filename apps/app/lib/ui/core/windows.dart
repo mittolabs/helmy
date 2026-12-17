@@ -80,7 +80,7 @@ class HelmyWindows extends ChangeNotifier {
   );
 
   /// Flutter's views in Hands' bar and drawings, once the desktop makes them.
-  ({int? bar, int? over}) hands = (bar: null, over: null);
+  HandsViews hands = (bar: null, over: null, you: null);
 
   /// Follows those views as they come.
   void followHands(HandsScreen screen) => screen.views.listen((v) {
