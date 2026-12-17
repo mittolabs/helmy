@@ -84,6 +84,27 @@ List<ChatRow> buildRows(ChatViewModel vm, {bool stepsOpen = false}) {
   int? ask;
   // Steps in a row, held back so two or more fold into one line.
   final run = <(int, ToolCall, PermissionPrompt?)>[];
+  // Steps waiting for the person, in a row: one card for all of them, where the first was.
+  final asks = <(ToolCall, PermissionPrompt)>[];
+  int? asksAt, asksId;
+  void flushAsks() {
+    if (asks.isEmpty) return;
+    final card = asks.length == 1
+        ? _Step(asks.single.$1, asks.single.$2, vm)
+        : _Asks([...asks], vm);
+    rows.insert(asksAt!.clamp(0, rows.length), (id: asksId!, anchor: false, child: card));
+    asks.clear();
+    asksAt = null;
+  }
+
+  void waits(int i, ToolCall call, PermissionPrompt p) {
+    if (asks.isEmpty) {
+      asksAt = rows.length;
+      asksId = i;
+    }
+    asks.add((call, p));
+  }
+
   void flush() {
     if (run.length == 1) {
       final (i, call, p) = run.single;
@@ -155,7 +176,14 @@ List<ChatRow> buildRows(ChatViewModel vm, {bool stepsOpen = false}) {
             !item.isQuestion &&
             item.toolUseId != null &&
             toolIds.contains(item.toolUseId));
+    final asking =
+        (item is ToolCall && (p?.needsAnswer ?? false)) ||
+        (item is PermissionPrompt &&
+            !item.isQuestion &&
+            item.needsAnswer &&
+            !(item.toolUseId != null && toolIds.contains(item.toolUseId)));
     if (!quiet) flush();
+    if (!quiet && !asking) flushAsks();
     switch (item) {
       case UserMessage(:final text, :final attachments):
         ask = i;
@@ -196,6 +224,8 @@ List<ChatRow> buildRows(ChatViewModel vm, {bool stepsOpen = false}) {
       case ToolCall call:
         if (quiet) {
           run.add((i, call, p));
+        } else if (asking) {
+          waits(i, call, p!);
         } else {
           rows.add((id: i, anchor: false, child: _Step(call, p, vm)));
         }
@@ -205,7 +235,11 @@ List<ChatRow> buildRows(ChatViewModel vm, {bool stepsOpen = false}) {
         if (p.toolUseId != null && toolIds.contains(p.toolUseId)) continue;
         // An approval for something that has no step: draw one from the request.
         final call = ToolCall(id: p.requestId, name: p.toolName, input: p.input);
-        rows.add((id: i, anchor: false, child: _Step(call, p, vm)));
+        if (asking) {
+          waits(i, call, p);
+        } else {
+          rows.add((id: i, anchor: false, child: _Step(call, p, vm)));
+        }
       case ImageItem image:
         rows.add((id: i, anchor: false, child: _Image(image, vm)));
       case TaskList list:
@@ -261,6 +295,7 @@ List<ChatRow> buildRows(ChatViewModel vm, {bool stepsOpen = false}) {
     }
   }
   flush();
+  flushAsks();
   // Each answer's rows tell which answer is under the mouse, so its actions
   // show while any part of it is.
   final out = <ChatRow>[];

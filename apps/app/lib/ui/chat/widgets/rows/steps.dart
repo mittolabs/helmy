@@ -391,12 +391,17 @@ class _Step extends StatelessWidget {
                 ? '${activity.action}?'
                 : (p.why ?? '').isNotEmpty
                 ? p.why!
-                : 'Let this go ahead?',
+                : shell
+                ? 'Run this command?'
+                : '${stepTitle(call, done: true)}: let it?',
             style: t.text.sm.copyWith(fontWeight: .w500),
           ),
+          // What it would run, in full, not under a fold.
+          if (shell && activity.group != 'prepared a restart')
+            _Code('\$ ${PermissionRule.plainCommand('${call.input['command'] ?? ''}')}'),
           if (p.decision == .waiting)
             Text(
-              "I kept this for you and the work went on without it. Say go ahead and it's done.",
+              'It went on without this. Go ahead and it runs now.',
               style: t.text.xs.copyWith(color: c.mutedForeground),
             ),
           step,
@@ -750,4 +755,93 @@ class _StepCopy extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// Several steps waiting for the person, in a row: one card, each with its own
+/// answer and all of them at once (the owner, 2026-12-16: four identical cards
+/// stacked up).
+class _Asks extends StatelessWidget {
+  const _Asks(this.asks, this.vm);
+  final List<(ToolCall, PermissionPrompt)> asks;
+  final ChatViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AshlarTheme.of(context);
+    final c = t.colors;
+    final commands = asks.every((a) => a.$1.input['command'] is String);
+    final waiting = asks.any((a) => a.$2.decision == .waiting);
+    return Container(
+      padding: const .fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        border: Border.all(color: c.border),
+        borderRadius: .circular(t.radiusLg),
+      ),
+      child: Column(
+        crossAxisAlignment: .stretch,
+        spacing: 8,
+        children: [
+          Text(
+            '${asks.length} ${commands ? 'commands' : 'steps'} wait for you',
+            style: t.text.sm.copyWith(fontWeight: .w500),
+          ),
+          if (waiting)
+            Text(
+              'It went on without them. Go ahead and they run now.',
+              style: t.text.xs.copyWith(color: c.mutedForeground),
+            ),
+          for (final (call, p) in asks)
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: Text(
+                    call.input['command'] is String
+                        ? PermissionRule.plainCommand('${call.input['command']}')
+                        : stepTitle(call, done: true),
+                    maxLines: 2,
+                    overflow: .ellipsis,
+                    style: call.input['command'] is String
+                        ? t.text.xs.copyWith(fontFamily: 'monospace', fontFamilyFallback: monoFonts)
+                        : t.text.sm,
+                  ),
+                ),
+                Button(size: .xs, onPressed: () => vm.allow(p), child: const Text('Go ahead')),
+                Button(
+                  size: .xs,
+                  variant: .ghost,
+                  onPressed: () => vm.deny(p),
+                  child: const Text("Don't"),
+                ),
+              ],
+            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Button(
+                size: .sm,
+                onPressed: () {
+                  for (final (_, p) in asks) {
+                    vm.allow(p);
+                  }
+                },
+                child: const Text('Go ahead with all'),
+              ),
+              Button(
+                size: .sm,
+                variant: .ghost,
+                onPressed: () {
+                  for (final (_, p) in asks) {
+                    vm.deny(p);
+                  }
+                },
+                child: Text(commands ? "Don't run any" : "Don't allow any"),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

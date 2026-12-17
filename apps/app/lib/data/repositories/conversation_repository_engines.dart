@@ -1608,7 +1608,9 @@ class ConversationRepositoryEngines extends ConversationRepository {
             p,
             now != null && now.verdict == Verdict.allow
                 ? now
-                : (verdict: Verdict.ask, why: 'This chat allows edits; commands ask you first.'),
+                // No reason to give but the chat's own choice, shown under the message box: the
+                // card says what is asked (the owner, 2026-12-16: four cards all read the same).
+                : (verdict: Verdict.ask, why: ''),
           );
           continue;
         case .person:
@@ -1674,7 +1676,9 @@ class ConversationRepositoryEngines extends ConversationRepository {
     } else if (verdict == .allow) {
       _blocks[sessionId] = (inRow: 0, total: blocks.total);
     }
-    p.why = why.isEmpty ? null : why;
+    // Put to the person with nothing to add, the reason is empty, not missing: settled,
+    // and the card says what is asked ('' is not shown).
+    p.why = why.isEmpty && verdict != .ask ? null : why;
     try {
       switch (verdict) {
         case .allow:
