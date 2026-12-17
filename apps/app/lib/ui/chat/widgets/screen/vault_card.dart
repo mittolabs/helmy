@@ -87,13 +87,19 @@ class _VaultCardState extends State<_VaultCard> {
               ),
             ],
           ),
+          // The command, in a box of its own height that scrolls: the card sits
+          // above the message box, outside the chat's scrolling, and a long script
+          // pushed its buttons off the window (the owner, 2026-12-17).
           if (asking)
             Container(
-              padding: const .all(8),
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .3),
               decoration: BoxDecoration(color: c.background, borderRadius: .circular(t.radiusMd)),
-              child: Text(
-                r.why,
-                style: t.text.xs.copyWith(fontFamily: 'monospace', fontFamilyFallback: monoFonts),
+              child: ScrollArea(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  r.why,
+                  style: t.text.xs.copyWith(fontFamily: 'monospace', fontFamilyFallback: monoFonts),
+                ),
               ),
             )
           else ...[
