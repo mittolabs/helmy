@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.28.1](https://github.com/mittolabs/helmy/compare/v0.28.0...v0.28.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **chat:** a long command run with secrets no longer hides Go ahead ([37cdc62](https://github.com/mittolabs/helmy/commit/37cdc6263dc3ce3216235d376e861a324ee1de74))
+* **chat:** a waiting command says in plain words what it will do ([3cef3ad](https://github.com/mittolabs/helmy/commit/3cef3ad220cb0a6f262cf9cb4ef4df79f74a0f68))
+* **chat:** commands held while an answer went on keep their card ([a6121d1](https://github.com/mittolabs/helmy/commit/a6121d166e422048e4e573217df8bed40b3aef78))
+* **chat:** commands that only look no longer wait for your yes ([d604ec3](https://github.com/mittolabs/helmy/commit/d604ec38eb2759373d358b9b1bbfc9e1b6c43ce5))
+* **hands:** hands hears you through bluetooth earbuds ([d53f44c](https://github.com/mittolabs/helmy/commit/d53f44c8110087184dfe7b101fb6fb86884b2c2b))
+
 ## [0.28.0](https://github.com/mittolabs/helmy/compare/v0.27.0...v0.28.0) (2026-12-17)
 
 
