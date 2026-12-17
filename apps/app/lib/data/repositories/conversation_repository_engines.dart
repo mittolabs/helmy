@@ -1705,10 +1705,13 @@ class ConversationRepositoryEngines extends ConversationRepository {
             p,
             now != null && now.verdict == Verdict.allow
                 ? now
-                // No reason to give but the chat's own choice, shown under the message box: the
-                // card says what is asked (the owner, 2026-12-16: four cards all read the same).
-                : (verdict: Verdict.ask, why: ''),
+                // The card leads with what it wants to do, in plain words (the owner,
+                // 2026-12-17: a card that names no purpose cannot be acted on): the
+                // agent's own, else one asked for below. Not the chat's mode, shown
+                // under the message box (2026-12-16: four cards all read the same).
+                : (verdict: Verdict.ask, why: Approvals.saidFor(p, call: call) ?? ''),
           );
+          if (p.needsAnswer && (p.why ?? '').isEmpty) unawaited(_sayWhatItWants(sessionId, p));
           continue;
         case .person:
           final now = Approvals.atOnce(p, folder, call: call);
@@ -1755,6 +1758,18 @@ class ConversationRepositoryEngines extends ConversationRepository {
             .then((j) => _settleApproval(sessionId, run, p, j)),
       );
     }
+  }
+
+  /// Puts what the command [p] asks about will do, in one plain sentence, on its
+  /// card, when the agent gave no words of its own.
+  Future<void> _sayWhatItWants(String sessionId, PermissionPrompt p) async {
+    final command = PermissionRule.plainCommand('${p.input['command'] ?? ''}');
+    if (command.trim().isEmpty) return;
+    final said = await _explainer.gist(command);
+    if (said == null || !p.needsAnswer || (p.why ?? '').isNotEmpty) return;
+    p.why = said;
+    await _persist(sessionId);
+    notifyListeners();
   }
 
   void _settleApproval(String sessionId, EngineRun run, PermissionPrompt p, Judgment j) {

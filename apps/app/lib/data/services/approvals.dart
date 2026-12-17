@@ -232,6 +232,15 @@ class Approvals {
     return null;
   }
 
+  /// What the agent itself said the step is for, in its own words: Claude's
+  /// description of a command, Codex's reason for asking. Null when it gave none.
+  static String? saidFor(PermissionPrompt p, {ToolCall? call}) {
+    for (final v in [p.input['description'], p.input['reason'], call?.input['description']]) {
+      if (v is String && v.trim().isNotEmpty) return v.trim();
+    }
+    return null;
+  }
+
   /// Whether [command] only reads: every part of it a reading command, and
   /// nothing written to a file or run from text.
   static bool onlyReads(String command) {

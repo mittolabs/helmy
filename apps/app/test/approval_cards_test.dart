@@ -54,6 +54,9 @@ void main() {
             ToolCall(id: cmd, name: 'Bash', input: {'command': cmd}),
           for (final cmd in ['git fetch origin', 'gh pr list', 'npm test']) waiting(cmd),
         ]);
+      // What one wants to do, in plain words, leads its row (the owner, 2026-12-17).
+      repo.of(created.id).items.whereType<PermissionPrompt>().last.why = 'Run the tests';
+      repo.of(created.id).items.addAll([]);
       vm = ChatViewModel(sessionId: created.id, sessions: sessions, conversations: repo);
     });
     final rows = buildRows(vm);
@@ -72,6 +75,7 @@ void main() {
     for (final cmd in ['git fetch origin', 'gh pr list', 'npm test']) {
       expect(find.text(cmd), findsOneWidget);
     }
+    expect(find.text('Run the tests'), findsOneWidget);
     expect(find.text('Go ahead with all'), findsOneWidget);
     expect(find.textContaining('This chat allows edits'), findsNothing);
     await tester.pumpWidget(const SizedBox());
