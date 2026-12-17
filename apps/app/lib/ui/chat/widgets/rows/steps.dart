@@ -795,15 +795,28 @@ class _Asks extends StatelessWidget {
               spacing: 8,
               children: [
                 Expanded(
-                  child: Text(
-                    call.input['command'] is String
-                        ? PermissionRule.plainCommand('${call.input['command']}')
-                        : stepTitle(call, done: true),
-                    maxLines: 2,
-                    overflow: .ellipsis,
-                    style: call.input['command'] is String
-                        ? t.text.xs.copyWith(fontFamily: 'monospace', fontFamilyFallback: monoFonts)
-                        : t.text.sm,
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    spacing: 2,
+                    children: [
+                      // What it wants to do, in plain words, then the command itself.
+                      if ((p.why ?? '').isNotEmpty || call.input['command'] is! String)
+                        Text(
+                          (p.why ?? '').isNotEmpty ? p.why! : stepTitle(call, done: true),
+                          style: t.text.sm,
+                        ),
+                      if (call.input['command'] is String)
+                        Text(
+                          PermissionRule.plainCommand('${call.input['command']}'),
+                          maxLines: 2,
+                          overflow: .ellipsis,
+                          style: t.text.xs.copyWith(
+                            fontFamily: 'monospace',
+                            fontFamilyFallback: monoFonts,
+                            color: (p.why ?? '').isNotEmpty ? c.mutedForeground : null,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 Button(size: .xs, onPressed: () => vm.allow(p), child: const Text('Go ahead')),
