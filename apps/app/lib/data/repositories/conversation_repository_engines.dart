@@ -37,6 +37,8 @@ import '../services/approvals.dart';
 import '../services/learner.dart';
 import 'lesson_repository.dart';
 import '../services/skill_store.dart';
+import '../services/git_identity.dart';
+import '../../domain/models/workspaces.dart';
 
 /// A message on its way: which engine has it, where its output starts, and
 /// which engines already failed it.
@@ -113,8 +115,11 @@ class ConversationRepositoryEngines extends ConversationRepository {
     this._lessons,
     bool Function(String repo)? ownCopies,
     bool Function()? sandbox,
+    this._workspaces,
+    GitIdentity? git,
     this.holdMargin = const Duration(seconds: 30),
-  }) : _ownCopies = ownCopies ?? ((_) => false),
+  }) : _git = git ?? GitIdentity(),
+       _ownCopies = ownCopies ?? ((_) => false),
        _sandbox = sandbox ?? (() => false),
        _enabled = enabled ?? ((_) => true),
        _rules = rules ?? (() => const []);
@@ -233,6 +238,67 @@ class ConversationRepositoryEngines extends ConversationRepository {
 
   /// Whether commands run in the connections' own sandboxes (Settings).
   final bool Function() _sandbox;
+
+  /// The person and their workspaces, read on every message (workspaces.dart);
+  /// null or none set: every account is for everything, as before.
+  final WorkspaceSetup Function()? _workspaces;
+  final GitIdentity _git;
+
+  /// The workspace [session] is in: chosen for it, for its project, known by its
+  /// project's git email or owner, or the default. Null when there are none.
+  @override
+  Future<Workspace?> workspaceFor(Session session) async {
+    final setup = _workspaces?.call();
+    if (setup == null || setup.all.isEmpty) return null;
+    final folder = session.repo ?? session.cwd;
+    final git = await _git.of(folder);
+    return workspaceOf(
+      workspaces: setup.all,
+      defaultId: setup.defaultId,
+      chosenForChat: session.workspace,
+      chosenForProject: setup.project(folder),
+      folder: folder,
+      email: git.email,
+      owner: git.owner,
+    );
+  }
+
+  /// [candidates] narrowed to what [session]'s workspace may use, in the person's
+  /// order: the chat's own account while it has room, else the first of the
+  /// workspace's with room that can do what the message needs; its borrowed
+  /// workspaces' when none of its own has room; its own, out or not, when nothing
+  /// it may use has room (the message then waits for a reset). Unchanged with no
+  /// workspaces.
+  Future<({List<EngineInfo> pool, Workspace? ws})> _forWorkspace(
+    Session session,
+    List<EngineInfo> candidates,
+    Set<Capability> needs,
+  ) async {
+    final ws = await workspaceFor(session);
+    if (ws == null) return (pool: candidates, ws: null);
+    final setup = _workspaces!();
+    final online = [
+      for (final e in candidates)
+        if (!e.localOnly) e.id,
+    ];
+    bool room(String id) => !_meter.isDown(id) && !_meter.nearlyOut(id);
+    final ids = accountsFor(ws, setup.all, online, room);
+    EngineInfo? info(String id) => candidates.where((e) => e.id == id).firstOrNull;
+    if (ids.isEmpty) {
+      final own = ws.accounts.isEmpty ? online : ws.accounts;
+      final pool = [for (final id in own) ?info(id)];
+      return (pool: pool.isEmpty ? candidates : pool, ws: ws);
+    }
+    final current = session.lastEngineId;
+    if (current != null && ids.contains(current)) {
+      return (pool: [for (final id in ids) ?info(id)], ws: ws);
+    }
+    final able = [
+      for (final id in ids)
+        if (info(id) case final e? when eligible([e], needs).isNotEmpty) e,
+    ];
+    return (pool: [able.isNotEmpty ? able.first : info(ids.first)!], ws: ws);
+  }
 
   /// The model on this Mac, asked what a message needs before it is routed.
   final Decider? _decider;
@@ -613,9 +679,11 @@ class ConversationRepositoryEngines extends ConversationRepository {
         final alike = current != null && (_meter.nearlyOut(current) || _meter.isDown(current))
             ? await _alike(session.id, current, null, candidates)
             : null;
+        // Only what the chat's workspace may use, in the person's order.
+        final here = await _forWorkspace(session, candidates, turn.needs);
         // A second opinion starts away from the chat's own connection, where
         // another can answer.
-        final open = eligible(candidates, turn.needs);
+        final open = eligible(here.pool, turn.needs);
         final apart = [
           for (final e in open)
             if (e.id != session.avoid) e,
@@ -629,7 +697,20 @@ class ConversationRepositoryEngines extends ConversationRepository {
           warm: ended != null && DateTime.now().difference(ended) < cacheLife,
           alike: alike?.keys.toSet(),
         );
-        turn.why = _router.why;
+        turn.why = here.ws == null || _router.why == null
+            ? _router.why
+            : '${_router.why}, for ${here.ws!.name}';
+        // Off an account that ran out: said in the chat, once, where it went.
+        if (here.ws != null &&
+            id != null &&
+            current != null &&
+            id != current &&
+            (_meter.isDown(current) || _meter.nearlyOut(current))) {
+          final until = _meter.downUntil(current);
+          final reported = until != null && _meter.usageOf(current)?.resetsAt == until;
+          turn.said =
+              '${_named(current, null)} ${reported ? 'is out until ${clockAt(until, null)}' : 'is at its usage limit'}, so I carried on with ${_named(id, null)}.';
+        }
         final carried = id == null || id == current ? null : alike?[id];
         if (id != null && carried != null) {
           _carry[_key(sessionId, id)] = EnginePin(engineId: id, model: carried);
@@ -982,6 +1063,19 @@ class ConversationRepositoryEngines extends ConversationRepository {
     );
   }
 
+  /// Who the person is and where mail for them goes in this chat's work; '' when unset.
+  Future<String> _aboutYou(Session session) async {
+    final setup = _workspaces?.call();
+    if (setup == null) return '';
+    return aboutYou(setup.you, setup.all, await workspaceFor(session));
+  }
+
+  static String? _withYou(String about, String? lessons) => about.isEmpty
+      ? lessons
+      : lessons == null || lessons.isEmpty
+      ? about
+      : '$about\n\n$lessons';
+
   Future<EngineRun?> _runFor(Session session, String engineId) async {
     final key = _key(session.id, engineId);
     final pin = (_pinOf(session)?.engineId == engineId ? _pinOf(session) : null) ?? _carry[key];
@@ -1005,9 +1099,12 @@ class ConversationRepositoryEngines extends ConversationRepository {
           sessionId: session.id,
           sandbox: _sandbox(),
           moreFolders: session.moreFolders,
-          lessons: _lessons == null
-              ? null
-              : LessonRepository.asInstructions(_lessons.forProject(session.repo ?? session.cwd)),
+          lessons: _withYou(
+            await _aboutYou(session),
+            _lessons == null
+                ? null
+                : LessonRepository.asInstructions(_lessons.forProject(session.repo ?? session.cwd)),
+          ),
           model: pin?.model,
           effort: pin?.effort,
           fast: pin?.fast ?? false,

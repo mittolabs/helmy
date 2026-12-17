@@ -7,6 +7,7 @@ import 'permission_rule.dart';
 import 'project_action.dart';
 import 'tool_server.dart';
 import 'work.dart';
+import 'workspaces.dart';
 
 /// Where a new session starts: in no project (a folder of its own, until
 /// one is chosen), where the last one was, or always in the same folder.
@@ -161,6 +162,9 @@ class const ProjectSettings({
 
   /// Pinned: its chats come first when the list is grouped by folder.
   final bool pinned = false,
+
+  /// The workspace its chats are in, chosen by the person; null lets Helmy tell.
+  final String? workspace,
 }) {
   ProjectSettings copyWith({
     bool? ownCopies,
@@ -169,6 +173,8 @@ class const ProjectSettings({
     bool? browser,
     String? icon,
     bool? pinned,
+    String? workspace,
+    bool clearWorkspace = false,
   }) => ProjectSettings(
     ownCopies: ownCopies ?? this.ownCopies,
     level: level ?? this.level,
@@ -176,10 +182,12 @@ class const ProjectSettings({
     browser: browser ?? this.browser,
     icon: icon ?? this.icon,
     pinned: pinned ?? this.pinned,
+    workspace: clearWorkspace ? null : workspace ?? this.workspace,
   );
 
   Map<String, Object?> toJson() => {
     'ownCopies': ?ownCopies,
+    'workspace': ?workspace,
     'level': ?level?.id,
     if (actions.isNotEmpty) 'actions': [for (final a in actions) a.toJson()],
     'browser': ?browser,
@@ -197,6 +205,7 @@ class const ProjectSettings({
     browser: json['browser'] as bool?,
     icon: json['icon'] as String? ?? '',
     pinned: json['pinned'] as bool? ?? false,
+    workspace: json['workspace'] as String?,
   );
 }
 
@@ -415,6 +424,7 @@ class const AppSettings({
   /// Whether Hands listens as soon as it opens.
   final bool handsListens = true,
 
+
   /// Whether Hands chats are kept on this computer, to be read back.
   final bool handsKeeps = true,
   final String handsNote = '',
@@ -554,6 +564,15 @@ class const AppSettings({
 
   /// Per project, by the repository's top folder.
   final Map<String, ProjectSettings> projects = const {},
+
+  /// The person Helmy works for: their name and every address that is theirs.
+  final You you = const You(),
+
+  /// The kinds of work they do, each with its own accounts (workspaces.dart).
+  final List<Workspace> workspaces = const [],
+
+  /// The workspace a chat is in when nothing says otherwise.
+  final String? defaultWorkspace,
 
   /// Send reports of Helmy's own errors and crashes to Mittolabs, with no
   /// conversation, file or path in them.
@@ -721,6 +740,9 @@ class const AppSettings({
     bool? settleOnItsOwn,
     bool? ownCopies,
     Map<String, ProjectSettings>? projects,
+    You? you,
+    List<Workspace>? workspaces,
+    String? defaultWorkspace,
     bool? sendErrors,
     bool? setupDone,
   }) => AppSettings(
@@ -819,6 +841,9 @@ class const AppSettings({
     settleOnItsOwn: settleOnItsOwn ?? this.settleOnItsOwn,
     ownCopies: ownCopies ?? this.ownCopies,
     projects: projects ?? this.projects,
+    you: you ?? this.you,
+    workspaces: workspaces ?? this.workspaces,
+    defaultWorkspace: defaultWorkspace ?? this.defaultWorkspace,
     sendErrors: sendErrors ?? this.sendErrors,
     setupDone: setupDone ?? this.setupDone,
   );
@@ -919,6 +944,9 @@ class const AppSettings({
     'settleOnItsOwn': settleOnItsOwn,
     'ownCopies': ownCopies,
     'projects': {for (final e in projects.entries) e.key: e.value.toJson()},
+    if (!you.isEmpty) 'you': you.toJson(),
+    if (workspaces.isNotEmpty) 'workspaces': [for (final w in workspaces) w.toJson()],
+    'defaultWorkspace': ?defaultWorkspace,
     'sendErrors': sendErrors,
     'setupDone': setupDone,
   };
@@ -1047,6 +1075,9 @@ class const AppSettings({
       for (final e in ((json['projects'] as Map?) ?? const {}).entries)
         '${e.key}': ProjectSettings.fromJson((e.value as Map).cast()),
     },
+    you: You.fromJson(json['you']),
+    workspaces: [for (final w in (json['workspaces'] as List?) ?? const []) ?Workspace.fromJson(w)],
+    defaultWorkspace: json['defaultWorkspace'] as String?,
     sendErrors: json['sendErrors'] as bool? ?? true,
     // Someone who used Helmy before setup existed has set it up already.
     setupDone: json['setupDone'] as bool? ?? json.containsKey('disabledEngines'),
@@ -1091,6 +1122,11 @@ const restorableSettings = <String, List<String>>{
   'Ask first': ['handsAsks'],
   'Keep Hands chats': ['handsKeeps'],
   'Listen when it opens': ['handsListens'],
+  'Your name': [],
+  'Your addresses': [],
+  'Workspaces': [],
+  'Default workspace': [],
+  'Workspace': [],
   'Hands model': ['handsPin'],
   'Hands instructions': ['handsNote'],
   'Chat list: time': ['rowTime'],

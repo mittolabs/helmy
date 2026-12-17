@@ -357,6 +357,15 @@ List<SingleChildWidget> providers(Loaded loaded) => [
         ownCopies: (repo) => loaded.settings.settings.ownCopiesIn(repo),
         sandbox: () => loaded.settings.settings.sandboxCommands,
         decider: Decider(model: () => loaded.settings.settings.ollamaModel),
+        workspaces: () {
+          final s = loaded.settings.settings;
+          return (
+            you: s.you,
+            all: s.workspaces,
+            defaultId: s.defaultWorkspace,
+            project: (folder) => s.projectAt(folder).workspace,
+          );
+        },
       )..skills = context.read<SkillStore>();
       // Known from launch, and again whenever connections are turned on or off.
       unawaited(repo.checkReach());

@@ -189,6 +189,19 @@ class _Projects extends StatelessWidget {
                   onChanged: (v) => vm.setProject(repo, ownCopies: v, clearOwn: v == null),
                 ),
               ),
+              if (s.workspaces.isNotEmpty)
+                _Row(
+                  title: 'Workspace',
+                  description:
+                      'Whose work its chats are: the accounts they use, and the email anything '
+                      'for you goes to. Helmy guesses from its git email and owner.',
+                  control: _Choice<String?>(
+                    value: s.project(repo).workspace,
+                    label: 'Workspace for ${folderName(repo)}',
+                    options: {null: 'As Helmy guesses', for (final w in s.workspaces) w.id: w.name},
+                    onChanged: (v) => vm.setProject(repo, workspace: v, clearWorkspace: v == null),
+                  ),
+                ),
               _Row(
                 title: 'Icon and pin',
                 description:

@@ -43,6 +43,7 @@ import '../../../utils/paths.dart';
 
 enum SettingsSection {
   general,
+  you,
   appearance,
   preview,
   projects,
@@ -194,8 +195,10 @@ class SettingsViewModel extends ChangeNotifier {
     bool? browser,
     String? icon,
     bool? pinned,
+    String? workspace,
     bool clearOwn = false,
     bool clearLevel = false,
+    bool clearWorkspace = false,
   }) {
     final now = settings.project(repo);
     final next = ProjectSettings(
@@ -205,6 +208,8 @@ class SettingsViewModel extends ChangeNotifier {
       browser: browser ?? now.browser,
       icon: icon ?? now.icon,
       pinned: pinned ?? now.pinned,
+      // Kept: a change to anything else must not drop the project's workspace.
+      workspace: clearWorkspace ? null : workspace ?? now.workspace,
     );
     return update(settings.copyWith(projects: {...settings.projects, repo: next}));
   }
