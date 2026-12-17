@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.28.0](https://github.com/mittolabs/helmy/compare/v0.27.0...v0.28.0) (2026-12-17)
+
+
+### Features
+
+* **hands:** a new look, your own corner, a marker, and only your voice ([13af66b](https://github.com/mittolabs/helmy/commit/13af66b6fc8f66ae7e8e0f7624ad5d1a9b8e34f1))
+* **mascot:** helmy has a rounder, friendlier body in the app ([2b62b29](https://github.com/mittolabs/helmy/commit/2b62b29e7a84e55d17a1801e9d8f12f5d0cbd675))
+* **workspaces:** keep work and personal chats on the right accounts ([c087d05](https://github.com/mittolabs/helmy/commit/c087d058962ff7a4113af88d78841b97a660e578))
+
+
+### Bug Fixes
+
+* **chat:** commands waiting for you show in full, together in one card ([830a8c9](https://github.com/mittolabs/helmy/commit/830a8c9dfd44ec37bf6a733b9b3e75eb4ea1c1de))
+
 ## [0.27.0](https://github.com/mittolabs/helmy/compare/v0.26.0...v0.27.0) (2026-12-16)
 
 
