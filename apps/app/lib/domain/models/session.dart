@@ -86,6 +86,9 @@ class const Session({
   /// The goal is kept but not worked toward until resumed.
   final bool goalPaused = false,
 
+  /// The workspace chosen for this chat, over its project's; null lets the project tell.
+  final String? workspace,
+
   /// Who decides what its agent asks to do (Developer mode): Helmy, the
   /// person, or nobody (everything goes ahead).
   final ApprovalMode approvals = .edits,
@@ -204,6 +207,9 @@ class const Session({
     int? size,
     String? goal,
     bool? goalPaused,
+
+    /// '' clears it.
+    String? workspace,
     ApprovalMode? approvals,
     double? opens,
     DateTime? openedAt,
@@ -262,6 +268,7 @@ class const Session({
     size: size ?? this.size,
     goal: clearGoal ? null : goal ?? this.goal,
     goalPaused: clearGoal ? false : goalPaused ?? this.goalPaused,
+    workspace: workspace == '' ? null : workspace ?? this.workspace,
     approvals: approvals ?? this.approvals,
     opens: opens ?? this.opens,
     openedAt: openedAt ?? this.openedAt,
@@ -310,6 +317,7 @@ class const Session({
     'size': ?size,
     'goal': ?goal,
     if (goalPaused) 'goalPaused': true,
+    'workspace': ?workspace,
     if (approvals != .edits) 'approvals': approvals.name,
     if (opens > 0) 'opens': opens,
     if (openedAt != null) 'openedAt': openedAt!.toIso8601String(),
@@ -368,6 +376,7 @@ class const Session({
       avoid: json['avoid'] as String?,
       size: (json['size'] as num?)?.toInt(),
       goal: json['goal'] as String?,
+      workspace: json['workspace'] as String?,
       goalPaused: json['goalPaused'] == true,
       approvals:
           ApprovalMode.values.where((a) => a.name == json['approvals']).firstOrNull ?? .edits,

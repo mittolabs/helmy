@@ -28,6 +28,7 @@ import '../../../domain/models/chat_item.dart';
 import 'screen/auto_route.dart';
 import '../../../domain/models/engine.dart';
 import '../../../domain/models/session.dart';
+import '../../../domain/models/workspaces.dart';
 import '../../../utils/format.dart';
 import '../../core/ashlar/message_scroller.dart';
 import '../../core/ashlar/pressable.dart';

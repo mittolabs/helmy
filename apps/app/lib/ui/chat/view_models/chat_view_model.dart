@@ -16,6 +16,7 @@ import '../../../data/services/issues.dart';
 import '../../../data/services/engines/agent_engine.dart';
 import '../../../domain/models/chat_item.dart';
 import '../../../domain/models/engine.dart';
+import '../../../domain/models/workspaces.dart';
 import '../../../data/services/engines/attachments.dart';
 import '../../../data/services/chat_share.dart';
 import '../../../domain/goal.dart';
@@ -1893,6 +1894,23 @@ class ChatViewModel extends ChangeNotifier implements MediaActions, CodeFileActi
   Future<void> setGoalPaused(bool paused) =>
       _goal(session!, paused ? const GoalPause() : const GoalResume());
   Future<void> clearGoal() => _goal(session!, const GoalClear());
+
+  /// The person's workspaces; empty: every account is for everything.
+  List<Workspace> get workspaces => _settings?.settings.workspaces ?? const [];
+
+  /// The workspace this chat is in: chosen for it, its project's, or Helmy's guess.
+  Future<Workspace?> workspace() async {
+    final s = session;
+    return s == null ? null : _conversations.workspaceFor(s);
+  }
+
+  /// Puts this chat in workspace [id]; null goes back to its project's.
+  Future<void> setWorkspace(String? id) async {
+    final s = session;
+    if (s == null) return;
+    await _sessions.save(s.copyWith(workspace: id ?? ''));
+    notifyListeners();
+  }
 
   /// Who decides what this chat's agent asks to do.
   ApprovalMode get approvals => session?.approvals ?? .edits;

@@ -38,10 +38,12 @@ import '../../../domain/models/memory.dart';
 import '../../../data/services/chromium/chromium_service.dart';
 import '../../../domain/models/settings.dart';
 import '../../../domain/models/work.dart';
+import '../../../domain/models/workspaces.dart';
 import '../../../domain/vscode_theme.dart';
 import '../../../utils/format.dart';
 import '../../core/ashlar/app_theme.dart';
 import '../../../routing/settings_route.dart';
+import '../../core/ashlar/badge.dart';
 import '../../core/ashlar/button.dart';
 import '../../core/ashlar/dialog.dart';
 import '../../core/ashlar/empty.dart';
@@ -87,6 +89,7 @@ import '../../hands/hands_windows.dart';
 
 import '../../../data/services/hands/hands_log.dart';
 part 'pages/add_account.dart';
+part 'pages/you.dart';
 part 'pages/add_connection.dart';
 part 'pages/add_agent.dart';
 part 'pages/about.dart';
@@ -211,6 +214,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             .keyboard => _Keyboard(vm: vm),
                             .phone => _Phone(vm: vm),
                             .hands => _HandsPage(vm: vm),
+                            .you => _YouPage(vm: vm),
                             .vault => _VaultPage(vm: vm),
                           },
                         );
@@ -363,6 +367,12 @@ const _sections = <SettingsSection, ({String label, IconData icon, double hue, S
   ),
   .preview: (label: 'Browser', icon: AshlarIconsRoundedDuotone.appWindow, hue: 190.0, group: null),
   .keyboard: (label: 'Keyboard', icon: AshlarIconsRoundedDuotone.keyboard, hue: 250.0, group: null),
+  .you: (
+    label: 'You & workspaces',
+    icon: AshlarIconsRoundedDuotone.user,
+    hue: 15.0,
+    group: 'Assistant',
+  ),
   .agents: (
     label: 'Connections',
     icon: AshlarIconsRoundedDuotone.bot,

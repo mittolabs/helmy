@@ -96,6 +96,16 @@ const List<SettingEntry> settingsIndex = [
     section: .general,
     keywords: 'sleep caffeinate awake power energy keep running laptop',
   ),
+  // You and your workspaces.
+  (title: 'Your name', section: .you, keywords: 'me profile who'),
+  (title: 'Your addresses', section: .you, keywords: 'email mail main sign in accounts'),
+  (
+    title: 'Workspaces',
+    section: .you,
+    keywords: 'work personal company client accounts route borrow',
+  ),
+  (title: 'Default workspace', section: .you, keywords: 'work personal fallback'),
+  (title: 'Workspace', section: .projects, keywords: 'project work personal company accounts'),
   // Hands.
   (
     title: 'Use this computer by talking',

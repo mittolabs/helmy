@@ -4,6 +4,7 @@ import '../../domain/models/chat_item.dart';
 import '../../domain/activity_words.dart';
 import '../../domain/models/engine.dart';
 import '../../domain/models/session.dart';
+import '../../domain/models/workspaces.dart';
 import '../../domain/problem.dart';
 import '../../utils/result.dart';
 import '../services/engines/agent_engine.dart';
@@ -43,6 +44,9 @@ class Conversation {
 /// in a background process per session and engine; the caller never learns
 /// which. Notifies on every change.
 abstract class ConversationRepository extends ChangeNotifier {
+  /// The workspace [session] is in; null when the person has none (workspaces.dart).
+  Future<Workspace?> workspaceFor(Session session) async => null;
+
   Future<ActivitySummary?> describeActivities(
     String sessionId,
     List<ToolCall> calls, {

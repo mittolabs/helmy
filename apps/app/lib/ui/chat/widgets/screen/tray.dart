@@ -154,6 +154,8 @@ class _Tray extends StatelessWidget {
             // model as an icon, its menu holding the approvals too. Not at a
             // phone's width (the phone remote), where the folder, branch and
             // Away take the room.
+            // Whose work this chat is: only with workspaces set up.
+            if (words && vm.workspaces.isNotEmpty) _WorkspacePicker(vm: vm),
             if (devWords) ...[
               Flexible(child: _ApprovalsPicker(vm: vm, words: true)),
               Flexible(flex: 2, child: _ModelPicker(vm: vm, words: true)),
@@ -664,6 +666,89 @@ class _GoalChip extends StatelessWidget {
           onPressed: menu.open,
         ),
       ),
+    );
+  }
+}
+
+/// Whose work this chat is (workspaces.dart): its project's, or chosen for it.
+/// The accounts it uses come from that workspace, in the person's order.
+class _WorkspacePicker extends StatelessWidget {
+  const _WorkspacePicker({required this.vm});
+  final ChatViewModel vm;
+
+  static Color _hex(String c) =>
+      Color(0xFF000000 | (int.tryParse(c.replaceFirst('#', ''), radix: 16) ?? 0xE2452C));
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AshlarTheme.of(context);
+    final c = t.colors;
+    final chosen = vm.session?.workspace;
+    return FutureBuilder<Workspace?>(
+      future: vm.workspace(),
+      builder: (context, snap) {
+        final w = snap.data;
+        return DropdownMenu(
+          side: .top,
+          items: [
+            const MenuLabel(child: Text('Whose work')),
+            for (final x in vm.workspaces)
+              MenuItem(
+                selected: chosen == x.id,
+                leading: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(color: _hex(x.color), borderRadius: .circular(3)),
+                ),
+                onPressed: () => unawaited(vm.setWorkspace(x.id)),
+                child: Text(x.name),
+              ),
+            const MenuSeparator(),
+            MenuItem(
+              selected: chosen == null,
+              onPressed: () => unawaited(vm.setWorkspace(null)),
+              child: const Text("As the project's"),
+            ),
+          ],
+          builder: (context, menu) => Pressable(
+            onPressed: menu.open,
+            semanticLabel: 'Workspace: ${w?.name ?? 'none'}',
+            builder: (context, state) => Container(
+              padding: const .symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: state.hovered ? c.foreground.withValues(alpha: .06) : null,
+                borderRadius: .circular(t.radiusMd),
+              ),
+              child: Row(
+                mainAxisSize: .min,
+                spacing: 5,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: w == null ? c.mutedForeground : _hex(w.color),
+                      borderRadius: .circular(2.5),
+                    ),
+                  ),
+                  Text(
+                    w?.name ?? 'Workspace',
+                    style: t.text.xs.copyWith(
+                      color: state.hovered ? c.foreground : c.mutedForeground,
+                      height: 1,
+                    ),
+                  ),
+                  AshlarIcon(
+                    AshlarIconsRoundedStroke.chevronDown,
+                    size: 11,
+                    color: c.mutedForeground,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
