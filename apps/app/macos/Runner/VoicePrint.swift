@@ -287,15 +287,37 @@ final class VoiceRecorder {
       return "Helmy may not use the microphone. Allow it in System Settings, Privacy & Security, Microphone."
     }
     Dictation.shared.stop()
+    if let why = open(filtering: true) { return why }
+    // As in Dictation: Bluetooth earbuds start with the filter and send no
+    // sound (2026-12-17). Then it records without the filter.
+    let filteredOne = engine
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+      guard let self, let e = self.engine, e === filteredOne, !self.arrived.withLock({ $0 }) else { return }
+      e.stop()
+      e.inputNode.removeTap(onBus: 0)
+      self.engine = nil
+      _ = self.open(filtering: false)
+    }
+    return nil
+  }
+
+  /// Whether the microphone opened last has sent any sound yet.
+  private let arrived = Locked(false)
+
+  private func open(filtering: Bool) -> String? {
     let e = AVAudioEngine()
     let input = e.inputNode
-    try? input.setVoiceProcessingEnabled(true)
-    input.isVoiceProcessingAGCEnabled = false
+    if filtering {
+      try? input.setVoiceProcessingEnabled(true)
+      input.isVoiceProcessingAGCEnabled = false
+    }
     let format = input.outputFormat(forBus: 0)
     guard format.channelCount > 0 else { return "There is no microphone." }
     sound.clear()
-    let sound = self.sound
+    let sound = self.sound, arrived = self.arrived
+    arrived.withLock { $0 = false }
     input.installTap(onBus: 0, bufferSize: 1024, format: format) { b, _ in
+      arrived.withLock { $0 = true }
       sound.append(VoiceRecorder.first(b) ?? b)
     }
     e.prepare()

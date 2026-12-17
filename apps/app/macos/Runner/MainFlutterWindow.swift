@@ -1153,9 +1153,25 @@ final class Dictation {
   /// Hands listens the whole time, so what the Mac plays is taken out: a
   /// song's words were once sent on as the person's (2026-12-16).
   private func openMicrophone(_ take: @escaping (AVAudioPCMBuffer) -> Void) -> String? {
-    if goesOn, open(filtering: true, take) == nil { return nil }
+    if goesOn, open(filtering: true, take) == nil {
+      // Some microphones start with the filter and then send nothing at all:
+      // Bluetooth earbuds sent no sound in 4 s (2026-12-17), so Hands heard no
+      // word. Then it listens without the filter.
+      let filteredOne = engine, mine = turn
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+        guard let self, self.turn == mine, self.engine === filteredOne,
+              !self.arrived.withLock({ $0 }) else { return }
+        NSLog("Helmy: the filtered microphone sent nothing; listening without the filter")
+        if self.open(filtering: false, take) != nil { return self.stop() }
+        if #available(macOS 26.0, *), let words = self.newer as? SpokenWords { words.filtered = false }
+      }
+      return nil
+    }
     return open(filtering: false, take)
   }
+
+  /// Whether the microphone opened last has sent any sound yet.
+  private let arrived = Locked(false)
 
   private func open(filtering: Bool, _ take: @escaping (AVAudioPCMBuffer) -> Void) -> String? {
     // Made anew: one that filtered, or failed to, keeps its odd format.
@@ -1175,7 +1191,10 @@ final class Dictation {
     }
     let format = input.outputFormat(forBus: 0)
     guard format.channelCount > 0, format.sampleRate > 0 else { return "There is no microphone." }
+    let arrived = self.arrived
+    arrived.withLock { $0 = false }
     input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+      arrived.withLock { $0 = true }
       if let one = Dictation.oneChannel(buffer) { take(one) }
     }
     engine.prepare()
