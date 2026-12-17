@@ -42,6 +42,14 @@ void main() {
       'find . -name "*.dart"',
       'sed -n 1,20p a.txt',
       'cat a 2>/dev/null',
+      // The two that waited in "Clean up my disk" (2026-12-17): both only look.
+      "/usr/bin/pgrep -fl 'GradleDaemon|GradleWrapperMain|com.docker.backend|Xcode'",
+      'docker system df',
+      'docker ps -a',
+      'diskutil apfs listSnapshots /System/Volumes/Data',
+      'brew --cache',
+      'defaults read com.apple.dock',
+      'ps aux | grep node',
     ]) {
       expect(Approvals.onlyReads(ok), isTrue, reason: ok);
     }
@@ -57,6 +65,13 @@ void main() {
       'cat \$(echo secret)',
       'npm install',
       'git config user.email x',
+      'docker system prune -af',
+      'docker run alpine',
+      'brew install jq',
+      'brew cleanup',
+      'defaults write com.apple.dock autohide -bool true',
+      'diskutil eraseDisk APFS X disk4',
+      'pkill node',
     ]) {
       expect(Approvals.onlyReads(no), isFalse, reason: no);
     }
