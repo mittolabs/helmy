@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.29.0](https://github.com/mittolabs/helmy/compare/v0.28.1...v0.29.0) (2026-12-18)
+
+
+### Features
+
+* **hands:** hands works on windows and linux ([#137](https://github.com/mittolabs/helmy/issues/137)) ([582c810](https://github.com/mittolabs/helmy/commit/582c810284452c7930dc760ec93b5bff5bb45f34))
+
+
+### Bug Fixes
+
+* **hands:** voice goes on when the microphone changes ([#136](https://github.com/mittolabs/helmy/issues/136)) ([973fe0f](https://github.com/mittolabs/helmy/commit/973fe0f86c1aff459e5222ffc87930ca83833feb))
+
 ## [0.28.1](https://github.com/mittolabs/helmy/compare/v0.28.0...v0.28.1) (2026-12-17)
 
 
