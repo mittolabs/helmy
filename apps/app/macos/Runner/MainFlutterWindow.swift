@@ -1111,6 +1111,8 @@ final class Dictation {
           // A little before: the voice was heard a moment before it was told.
           if on { self.began = max(0, self.sound.now - 8_000) }
           self.speaking(on)
+          // Told from the sound as it comes in: the timer needs the main thread.
+          DispatchQueue.main.async { Ducker.shared.duck(on) }
         }
         words.ended = { [weak self] text in
           guard let self, self.newer === words else { return }
@@ -1153,25 +1155,40 @@ final class Dictation {
   /// Hands listens the whole time, so what the Mac plays is taken out: a
   /// song's words were once sent on as the person's (2026-12-16).
   private func openMicrophone(_ take: @escaping (AVAudioPCMBuffer) -> Void) -> String? {
-    if goesOn, open(filtering: true, take) == nil {
-      // Some microphones start with the filter and then send nothing at all:
-      // Bluetooth earbuds sent no sound in 4 s (2026-12-17), so Hands heard no
-      // word. Then it listens without the filter.
-      let filteredOne = engine, mine = turn
-      DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-        guard let self, self.turn == mine, self.engine === filteredOne,
-              !self.arrived.withLock({ $0 }) else { return }
-        NSLog("Helmy: the filtered microphone sent nothing; listening without the filter")
-        if self.open(filtering: false, take) != nil { return self.stop() }
-        if #available(macOS 26.0, *), let words = self.newer as? SpokenWords { words.filtered = false }
-      }
-      return nil
+    let why = goesOn && open(filtering: true, take) == nil ? nil : open(filtering: false, take)
+    if why == nil {
+      taking = take
+      keepListening()
     }
-    return open(filtering: false, take)
+    return why
   }
 
-  /// Whether the microphone opened last has sent any sound yet.
-  private let arrived = Locked(false)
+  /// Where the sound goes while listening, to open the microphone again.
+  private var taking: ((AVAudioPCMBuffer) -> Void)?
+  private var watch: Timer?
+  /// When the microphone last sent sound (CFAbsoluteTime).
+  private let lastSound = Locked(0.0)
+
+  /// A microphone sends sound all the time, silence too: when none comes, it is
+  /// gone, and it is opened again on the one the computer uses now. Earbuds
+  /// taken off left Hands listening to nothing for good (2026-12-17); some
+  /// earbuds start with the filter and send nothing at all (the same day).
+  private func keepListening() {
+    watch?.invalidate()
+    let mine = turn
+    watch = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] t in
+      guard let self, self.turn == mine, let take = self.taking else { return t.invalidate() }
+      guard CFAbsoluteTimeGetCurrent() - self.lastSound.withLock({ $0 }) > 1.2 else { return }
+      // A filter that sent nothing is not tried again on the same microphone.
+      let filtering = self.goesOn && !self.filtered
+      NSLog("Helmy: the microphone sent nothing; opening it again\(filtering ? "" : " without the filter")")
+      if !filtering || self.open(filtering: true, take) != nil {
+        // None at all: it tries again in a moment, for one plugged in.
+        _ = self.open(filtering: false, take)
+      }
+      if #available(macOS 26.0, *), let words = self.newer as? SpokenWords { words.filtered = self.filtered }
+    }
+  }
 
   private func open(filtering: Bool, _ take: @escaping (AVAudioPCMBuffer) -> Void) -> String? {
     // Made anew: one that filtered, or failed to, keeps its odd format.
@@ -1191,10 +1208,11 @@ final class Dictation {
     }
     let format = input.outputFormat(forBus: 0)
     guard format.channelCount > 0, format.sampleRate > 0 else { return "There is no microphone." }
-    let arrived = self.arrived
-    arrived.withLock { $0 = false }
+    let lastSound = self.lastSound
+    // A moment to start in.
+    lastSound.withLock { $0 = CFAbsoluteTimeGetCurrent() }
     input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-      arrived.withLock { $0 = true }
+      lastSound.withLock { $0 = CFAbsoluteTimeGetCurrent() }
       if let one = Dictation.oneChannel(buffer) { take(one) }
     }
     engine.prepare()
@@ -1296,6 +1314,10 @@ final class Dictation {
   func stop() {
     turn += 1
     goesOn = false
+    watch?.invalidate()
+    watch = nil
+    taking = nil
+    Ducker.shared.up()
     quiet?.invalidate()
     quiet = nil
     hushMicrophone()
