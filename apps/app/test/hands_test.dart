@@ -412,40 +412,43 @@ void main() {
       expect(engine.runs.single.sent.single, contains('Close it.'));
     });
 
-    test('held to talk: only what is said while the key is down, ended when it is let go', () async {
-      settings = settings.copyWith(handsHoldToTalk: true);
-      screen.talkKey = 'right Option';
-      await hands.open();
-      await hands.listen(on: true);
-      final run = engine.runs.single;
-      expect(hands.listeningLine, 'Hold right Option and talk.');
-      // The room, with the key up: not for Hands.
-      screen.speakingIn.add(true);
-      screen.heardIn.add((text: 'Are you coming to dinner', last: false));
-      expect((hands.hearing, hands.speaking), ('', false));
-      screen.heardIn.add((text: 'Are you coming to dinner?', last: true));
-      await pumpEventQueue();
-      expect(run.sent, isEmpty);
-      expect(hands.lines, isEmpty);
+    test(
+      'held to talk: only what is said while the key is down, ended when it is let go',
+      () async {
+        settings = settings.copyWith(handsHoldToTalk: true);
+        screen.talkKey = 'right Option';
+        await hands.open();
+        await hands.listen(on: true);
+        final run = engine.runs.single;
+        expect(hands.listeningLine, 'Hold right Option and talk.');
+        // The room, with the key up: not for Hands.
+        screen.speakingIn.add(true);
+        screen.heardIn.add((text: 'Are you coming to dinner', last: false));
+        expect((hands.hearing, hands.speaking), ('', false));
+        screen.heardIn.add((text: 'Are you coming to dinner?', last: true));
+        await pumpEventQueue();
+        expect(run.sent, isEmpty);
+        expect(hands.lines, isEmpty);
 
-      // Held: theirs, whatever the voice scored.
-      screen.talkIn.add(true);
-      screen.lastVoice = (score: .05, id: 4, seconds: 2.0);
-      screen.heardIn.add((text: 'Close the', last: false));
-      expect(hands.hearing, 'Close the');
-      screen.talkIn.add(false);
-      expect(screen.did, contains('settle'));
-      // The end of it comes just after the key is let go.
-      screen.heardIn.add((text: 'Close the window.', last: true));
-      await pumpEventQueue();
-      expect(run.sent.single, contains('Close the window.'));
+        // Held: theirs, whatever the voice scored.
+        screen.talkIn.add(true);
+        screen.lastVoice = (score: .05, id: 4, seconds: 2.0);
+        screen.heardIn.add((text: 'Close the', last: false));
+        expect(hands.hearing, 'Close the');
+        screen.talkIn.add(false);
+        expect(screen.did, contains('settle'));
+        // The end of it comes just after the key is let go.
+        screen.heardIn.add((text: 'Close the window.', last: true));
+        await pumpEventQueue();
+        expect(run.sent.single, contains('Close the window.'));
 
-      // After that, the key up again: not heard.
-      run.end('Done.');
-      screen.heardIn.add((text: 'Open mail.', last: true));
-      await pumpEventQueue();
-      expect(run.sent, hasLength(1));
-    });
+        // After that, the key up again: not heard.
+        run.end('Done.');
+        screen.heardIn.add((text: 'Open mail.', last: true));
+        await pumpEventQueue();
+        expect(run.sent, hasLength(1));
+      },
+    );
 
     test('without a key to hold here, holding to talk is off', () async {
       settings = settings.copyWith(handsHoldToTalk: true);
