@@ -18,6 +18,7 @@ import '../../domain/spoken.dart';
 import '../services/engines/agent_engine.dart';
 import '../services/engines/engine_registry.dart';
 import '../services/engines/usage_meter.dart';
+import '../services/hands/desktop/desktop_hands_screen.dart';
 import '../services/hands/hands_driver.dart';
 import '../services/hands/hands_log.dart';
 import '../services/hands/hands_screen.dart';
@@ -204,7 +205,7 @@ class HandsRepository extends ChangeNotifier {
     await _screen.takeKeys();
     try {
       if (!await _driver.allowed()) {
-        _trouble('Allow Accessibility for Helmy, so it can use other apps.', 'accessibility');
+        _trouble(allowUse, 'accessibility');
       }
     } on Object catch (e) {
       _trouble('$e', null);
@@ -484,6 +485,19 @@ class HandsRepository extends ChangeNotifier {
     _loggedText = said.text;
     if (said.text.trim().isNotEmpty) log?.add('said', {'text': said.text.trim()});
   }
+
+  /// What to allow so Hands can use other apps, as this desktop says it.
+  static String get allowUse => Platform.isLinux
+      ? 'Turn on assistive technologies, so Helmy can use other apps (in GNOME: Settings, '
+            'Accessibility; or run gsettings set org.gnome.desktop.interface '
+            'toolkit-accessibility true), then open the apps again.'
+      : 'Allow Accessibility for Helmy, so it can use other apps.';
+
+  /// What to allow so Hands can see the screen.
+  static String get allowPictures => Platform.isLinux
+      ? 'Allow Helmy to take screenshots, so it can see pictures of the screen (your desktop '
+            'asks, or Settings, Apps, Helmy).'
+      : 'Allow Screen Recording for Helmy, so it can see pictures of the screen.';
 
   void _trouble(String text, String? code) {
     log?.add('trouble', {'text': text, 'code': code});
@@ -808,7 +822,7 @@ class HandsRepository extends ChangeNotifier {
   void _mayNotSee() {
     if (_askedToSee) return;
     _askedToSee = true;
-    _trouble('Allow Screen Recording for Helmy, so it can see pictures of the screen.', 'record');
+    _trouble(allowPictures, 'record');
   }
 
   void _forget() {
@@ -1308,7 +1322,7 @@ class HandsRepository extends ChangeNotifier {
       return says(t.message, error: true);
     } on MacUseTrouble catch (t) {
       if (t.code != 'record') return says(t.message, error: true);
-      _trouble('Allow Screen Recording for Helmy, so it can see pictures of the screen.', 'record');
+      _trouble(allowPictures, 'record');
       return says(
         'Helmy may not take pictures of the screen yet; the person is shown how to allow it. '
         'Work from the text for now.',
@@ -1443,6 +1457,11 @@ class HandsRepository extends ChangeNotifier {
           ),
         );
         _fade();
+        // Where nothing can be drawn over other apps (Windows, Linux), the pointer itself shows it.
+        if (_screen is DesktopHandsScreen) {
+          final b = marks.last.box;
+          await _driver.point(b.x + b.w / 2, b.y + b.h / 2);
+        }
         return _draw();
       case 'aside':
         return _screen.aside(const {'left', 'right'}.contains(s['to']) ? '${s['to']}' : 'center');

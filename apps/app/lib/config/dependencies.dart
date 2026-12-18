@@ -11,7 +11,8 @@ import 'dart:io';
 import '../data/repositories/hands_repository.dart';
 import '../data/services/hands/hands_log.dart';
 import '../data/services/hands/hands_screen.dart';
-import '../data/services/hands/mac/mac_hands.dart';
+import '../data/services/hands/desktop/desktop_hands.dart';
+import '../data/services/hands/desktop/desktop_hands_screen.dart';
 import '../utils/format.dart';
 import '../ui/core/key_bindings.dart';
 import '../ui/hands/hands_windows.dart';
@@ -206,7 +207,10 @@ List<SingleChildWidget> providers(Loaded loaded) => [
           ..show = (s) => context.read<BrowserHost>().showDevice(s, mac: true),
   ),
   // What Hands needs of the desktop beside reading and using windows.
-  Provider<HandsScreen>(create: (_) => ChannelHandsScreen(ChannelMacNative())),
+  // The Mac's through Hands.swift; Windows' and Linux's in Dart.
+  Provider<HandsScreen>(
+    create: (_) => Platform.isMacOS ? ChannelHandsScreen(ChannelMacNative()) : DesktopHandsScreen(),
+  ),
   // Helmy's own skills, one folder given to every connection.
   ChangeNotifierProvider(
     create: (_) => SkillStore(skillsRoot ?? '${Directory.systemTemp.path}/helmy-skills')..load(),
@@ -284,7 +288,7 @@ List<SingleChildWidget> providers(Loaded loaded) => [
         forMe: ForMe(model: () => loaded.settings.settings.ollamaModel),
         lessons: context.read(),
         learner: Learner(context.read(), context.read(), (id) => loaded.settings.settings.uses(id)),
-        driver: MacHands(only: int.tryParse(Platform.environment['HELMY_HANDS_PID'] ?? '')),
+        driver: handsDriver(only: int.tryParse(Platform.environment['HELMY_HANDS_PID'] ?? '')),
         screen: context.read(),
         cwd: () => Directory.systemTemp.path,
         log: switch (scratchRoot) {
@@ -293,7 +297,7 @@ List<SingleChildWidget> providers(Loaded loaded) => [
         },
         names: () => [
           ...{
-            ...installedApps(),
+            ...appNames(),
             for (final s in loaded.sessions.sessions)
               if (!isScratch(s.cwd)) ...[
                 folderName(s.repo ?? s.cwd),
@@ -303,14 +307,16 @@ List<SingleChildWidget> providers(Loaded loaded) => [
           }.take(160),
         ],
       );
-      if (!Platform.isMacOS) return hands;
+      // Every desktop has Hands; a phone or the web does not.
+      if (!Platform.isMacOS && !Platform.isWindows && !Platform.isLinux) return hands;
+      unawaited(findApps());
       context.read<HelmyTools>().hands = hands.call;
       var keys = '';
       void listen() {
         final b = handsKeyOf(loaded.settings.settings.handsKey);
         if (b.saved == keys) return;
         keys = b.saved;
-        final code = MacHands.codeOf(b.key == KeyBinding.space ? 'space' : b.key.keyLabel);
+        final code = shortcutCode(b.key == KeyBinding.space ? 'space' : b.key.keyLabel);
         unawaited(
           context.read<HandsScreen>().listenForKeys(
             code == null

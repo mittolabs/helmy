@@ -51,3 +51,12 @@ abstract class HandsDriver {
   Future<void> open(String what);
   Future<void> close();
 }
+
+/// When Hands last used the pointer or the keys itself, so what follows at
+/// once is not taken for the person's (Windows and Linux, which cannot tag
+/// their events as the Mac does).
+abstract final class AgentInput {
+  static DateTime at = DateTime.fromMillisecondsSinceEpoch(0);
+  static void mark() => at = DateTime.now();
+  static bool get justNow => DateTime.now().difference(at) < const Duration(milliseconds: 400);
+}

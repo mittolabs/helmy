@@ -9,6 +9,9 @@ import 'dart:io';
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/widgets.dart';
+
+import 'ui/hands/hands_windows.dart';
+
 import 'package:provider/provider.dart';
 
 import 'config/dependencies.dart';
@@ -94,7 +97,8 @@ Future<void> main() async {
             listenable: windows,
             builder: (context, _) => windows.build(context, HelmyApp(initialLocation: first)),
           )
-        : HelmyApp(initialLocation: first),
+        // Windows and Linux: the window becomes Hands' bar while it is open.
+        : HandsInWindow(app: HelmyApp(initialLocation: first)),
   );
   // Windows of Flutter's own where they work; the one ordinary window elsewhere.
   HelmyWindows.supported ? runWidget(app) : runApp(app);

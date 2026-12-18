@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../data/repositories/hands_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/services/desktop_service.dart';
+import '../../data/services/hands/desktop/desktop_hands_screen.dart';
 import '../../data/services/hands/hands_screen.dart';
 import '../../routing/nav_history.dart';
 import '../../routing/settings_route.dart';
@@ -98,11 +100,86 @@ class _Bar extends StatelessWidget {
             openSettings(router, SettingsSection.agents);
           }
         },
-        onFix: (code) => unawaited(
-          context.read<DesktopService>().open(
-            'x-apple.systempreferences:com.apple.preference.security?${_panes[code] ?? ''}',
-          ),
+        onFix: (code) {
+          if (fixFor(code) case final place?) unawaited(context.read<DesktopService>().open(place));
+        },
+      ),
+    );
+  }
+}
+
+/// Where the fix for [code] is on this desktop: the system's own pane, or
+/// null where there is none to open.
+String? fixFor(String code) {
+  if (Platform.isMacOS) {
+    return 'x-apple.systempreferences:com.apple.preference.security?${_Bar._panes[code] ?? ''}';
+  }
+  if (Platform.isWindows && code == 'microphone') return 'ms-settings:privacy-microphone';
+  return null;
+}
+
+/// Windows and Linux: Helmy's window is the bar while Hands is open, with
+/// the person's orb under it. Helmy itself stays as it was, out of sight, so
+/// it is back where it was after.
+class HandsInWindow extends StatelessWidget {
+  const HandsInWindow({super.key, required this.app});
+  final Widget app;
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = context.read<HandsScreen>();
+    if (screen is! DesktopHandsScreen) return app;
+    return ValueListenableBuilder<bool>(
+      valueListenable: screen.compact,
+      builder: (context, on, _) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Offstage(
+              offstage: on,
+              child: TickerMode(enabled: !on, child: app),
+            ),
+            if (on) const _Clear(child: _InWindow()),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _InWindow extends StatelessWidget {
+  const _InWindow();
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = context.read<HandsScreen>() as DesktopHandsScreen;
+    final t = AshlarTheme.of(context);
+    // Each at its own size, as in windows of their own: the window fits them.
+    return OverflowBox(
+      alignment: Alignment.topCenter,
+      minWidth: 0,
+      maxWidth: double.infinity,
+      minHeight: 0,
+      maxHeight: double.infinity,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const _Bar(),
+          ValueListenableBuilder<double?>(
+            valueListenable: screen.preparing,
+            builder: (context, p, _) => p == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(
+                      'Getting speech ready on this computer: ${(p * 100).round()}%',
+                      style: t.text.xs.copyWith(color: t.colors.mutedForeground),
+                    ),
+                  ),
+          ),
+          const _You(),
+        ],
       ),
     );
   }

@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'linux/linux_input.dart';
+
 /// What the agent behind Hands is given: two tools, kept to two so that every
 /// step it takes is quick to write and to read.
 abstract final class HandsTools {
@@ -92,6 +96,26 @@ abstract final class HandsTools {
       'in one line that it is ready.';
 
   /// The whole of what the agent is told. [note] is the person's own.
+  /// What differs on this computer from a Mac, for the model: null on a Mac.
+  static String? get system {
+    if (Platform.isWindows) {
+      return 'This computer runs Windows. A key step'
+          "'"
+          's cmd is Ctrl here. Alt F4 closes a window: '
+          'never use it unless they name the window. Apps open from their names in the Start menu.';
+    }
+    if (Platform.isLinux) {
+      final wayland = LinuxInput.isWayland;
+      return 'This computer runs Linux${wayland ? ' (Wayland)' : ''}. A key step'
+          "'"
+          's cmd is Ctrl here. '
+          'Alt F4 closes a window: never use it unless they name the window.'
+          '${wayland ? ' Where a control has no place, press it by its ref; point and click only at '
+                    'places in a picture.' : ''}';
+    }
+    return null;
+  }
+
   static String prompt({
     String note = '',
     List<String> names = const [],
@@ -132,6 +156,7 @@ What you must not do
 ${asks ? _asks : _approved}
 - Never type a password, a card number or a code. Ask the person to type it.
 - Do only what was asked. Nothing extra while you are there.''',
+    ?system,
     if (names.isNotEmpty) 'Names on this computer (apps, then projects): ${names.join(', ')}',
     if (learned.isNotEmpty)
       '$learned\n\nUse these to fill in what they leave out and to hear what they mean, without '

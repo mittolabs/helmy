@@ -52,6 +52,15 @@ ${out.map((p) => `| ${p.name} | ${p.version} | ${p.license} |`).join('\n')}
 | Tool | License | Used for |
 |---|---|---|
 | AXe | MIT | Taps and typing on iOS simulators |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4, its library and onnxruntime (downloaded), and its Dart bindings (copied into \`lib/data/services/hands/speech/sherpa\`) | Apache-2.0 (onnxruntime: MIT) | Speech in Hands on Windows and Linux |
+
+## Models Helmy downloads on request
+
+| Model | License | Used for |
+|---|---|---|
+| WeSpeaker VoxCeleb ResNet34-LM, through [pyannote](https://huggingface.co/pyannote/wespeaker-voxceleb-resnet34-LM), converted to Core ML by [Fluid Inference](https://huggingface.co/FluidInference/speaker-diarization-coreml) (\`wespeaker_v2\`, modified: 8-bit weights) | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) | Telling the person's voice from others in Hands, on this computer |
+| WeSpeaker VoxCeleb ResNet34-LM, exported to ONNX by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models) (\`wespeaker_en_voxceleb_resnet34_LM.onnx\`) | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) | The same, on Windows and Linux |
+| Streaming Zipformer, English, trained on LibriSpeech with [icefall](https://github.com/k2-fsa/icefall) ([sherpa-onnx-streaming-zipformer-en-2023-06-26](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26), int8) | Apache-2.0 | Hearing the person in Hands on Windows and Linux, on this computer |
 `;
 fs.writeFileSync('../../CREDITS.md', md);
 console.log(`${out.length} packages`, Object.entries(out.reduce((a, p) => ((a[p.license] = (a[p.license] || 0) + 1), a), {})));
