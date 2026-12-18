@@ -43,3 +43,15 @@ pixels, cropped to one shared square and saved as WebP (`apps/site/web/helmy/hel
 
 A hand-drawn vector Helmy was tried first and dropped: off-model (Mittolabs
 `docs/notes/helmy.md`).
+
+## The site in the new body (2026-12-18)
+
+The site moved to the rounder black-suited body and to Helmy's black, cream
+and red (the orange accent is gone). Its pictures come from the app's poses
+(`helmy-b/poses/cut`), each placed where the old one stood. Four had no
+new-body version and were drawn by Codex from `helmy-b/poses/hello.png`, the
+prompt in `helmy-b/site/prompt.md`: the two waves, the blink and the shield.
+Only the hand (for the waves) and the eyes (for the blink) are taken from
+the drawn frames, laid over hello through a soft oval, so nothing else moves
+when the page crossfades them. The small head in the chat and phone
+screenshots is the app's current one, put where the old one was.
