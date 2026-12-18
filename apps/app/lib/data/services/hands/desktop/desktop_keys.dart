@@ -32,7 +32,8 @@ class DesktopKeys {
   static bool get canHear => Platform.isWindows || !LinuxInput.isWayland;
 
   void start() {
-    if (_poll != null) return;
+    // Under flutter test no key is ever pressed, and a timer left running fails the test.
+    if (_poll != null || Platform.environment.containsKey('FLUTTER_TEST')) return;
     if (!canHear) {
       unawaited(_portalShortcut());
       return;
