@@ -46,6 +46,8 @@ class AppDelegate: FlutterAppDelegate {
       }
     }
     AppDelegate.quitting = true
+    // Never left quiet: the sound comes back up if it was turned down.
+    Ducker.shared.up()
     return .terminateNow
   }
 
