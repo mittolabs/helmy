@@ -21,6 +21,8 @@ final class Hands: NSObject {
   private var solid: [NSRect] = []
   private var lastEsc = Date.distantPast
   private var lastPerson = Date.distantPast
+  /// The talk key (right Option) is held.
+  private var talking = false
   private var snap: Timer?
 
   /// Its windows, kept out of the pictures an agent is given.
@@ -84,6 +86,9 @@ final class Hands: NSObject {
           Dictation.shared.stop()
           result(nil)
         }
+      case "settle":
+        Dictation.shared.settle()
+        result(nil)
       case "barBox":
         guard let bar = self.bar, bar.isVisible, let top = NSScreen.screens.first?.frame.maxY else { return result(nil) }
         let f = bar.frame
@@ -307,15 +312,16 @@ final class Hands: NSObject {
   private func watch(_ on: Bool) {
     monitors.forEach(NSEvent.removeMonitor)
     monitors = []
+    if !on, talking { talk(false) }
     guard on else { return }
     let kinds: NSEvent.EventTypeMask = [
-      .mouseMoved, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .scrollWheel, .keyDown,
+      .mouseMoved, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .scrollWheel, .keyDown, .flagsChanged,
     ]
     if let g = NSEvent.addGlobalMonitorForEvents(matching: kinds, handler: { [weak self] e in self?.saw(e) }) {
       monitors.append(g)
     }
-    if let l = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .keyDown], handler: { [weak self] e in
-      if e.type == .mouseMoved { self?.through() } else if e.keyCode == 53 { self?.esc() }
+    if let l = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .keyDown, .flagsChanged], handler: { [weak self] e in
+      if e.type == .flagsChanged { self?.held(e) } else if e.type == .mouseMoved { self?.through() } else if e.keyCode == 53 { self?.esc() }
       return e
     }) {
       monitors.append(l)
@@ -326,12 +332,26 @@ final class Hands: NSObject {
     if e.type == .mouseMoved { through() }
     // An agent's own events carry its tag.
     if e.cgEvent?.getIntegerValueField(.eventSourceUserData) == ScreenShare.agentTag { return }
+    // Holding the talk key is talking to Hands, not taking over.
+    if e.type == .flagsChanged { return held(e) }
     if e.type == .keyDown, e.keyCode == 53 { esc() }
     // A nudge of the desk is not the person taking over.
     if e.type == .mouseMoved, abs(e.deltaX) + abs(e.deltaY) < 3 { return }
     if Date().timeIntervalSince(lastPerson) < 0.1 { return }
     lastPerson = Date()
     channel?.invokeMethod("person", arguments: nil)
+  }
+
+  /// Right Option, down or up: the left one stays the person's, for typing.
+  private func held(_ e: NSEvent) {
+    // NX_DEVICERALTKEYMASK: the right Option key, of the two.
+    let down = e.modifierFlags.rawValue & 0x40 != 0
+    if down != talking { talk(down) }
+  }
+
+  private func talk(_ on: Bool) {
+    talking = on
+    channel?.invokeMethod("talk", arguments: ["on": on])
   }
 
   private func esc() {

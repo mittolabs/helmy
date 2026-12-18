@@ -123,7 +123,12 @@ class DesktopHandsScreen implements HandsScreen {
     return _listen(s);
   }
 
-  /// Ends the sentence being said now: the talk key let go.
+  @override
+  Stream<bool> get talk => _keys.talk;
+  @override
+  String? get talkKey => _keys.talkKey;
+
+  @override
   Future<void> settle() async => (await _sp).settle();
 
   // The window as the bar.

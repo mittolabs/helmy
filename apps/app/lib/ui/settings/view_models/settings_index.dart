@@ -120,6 +120,11 @@ const List<SettingEntry> settingsIndex = [
     section: .hands,
     keywords: 'side remarks talking others ignore ollama local model',
   ),
+  (
+    title: 'Hold a key to talk',
+    section: .hands,
+    keywords: 'push to talk hold key option ctrl hands free microphone',
+  ),
   (title: 'Listen when it opens', section: .hands, keywords: 'microphone voice audio talk start'),
   (title: 'Ask first', section: .hands, keywords: 'approve permission confirm yes voice'),
   (

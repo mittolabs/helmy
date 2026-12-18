@@ -424,6 +424,10 @@ class const AppSettings({
   /// Whether Hands listens as soon as it opens.
   final bool handsListens = true,
 
+  /// Whether Hands hears only while the talk key is held. Off (the owner's
+  /// default, 2026-12-18): it hears everything said while it listens, hands off.
+  final bool handsHoldToTalk = false,
+
   /// Whether what the model on this computer judges was not meant for Hands
   /// is set aside, not sent.
   ///
@@ -690,6 +694,7 @@ class const AppSettings({
     bool? handsAsks,
     bool? handsKeeps,
     bool? handsListens,
+    bool? handsHoldToTalk,
     bool? handsSkipsAside,
     String? handsNote,
     EnginePin? Function()? handsPin,
@@ -792,6 +797,7 @@ class const AppSettings({
     handsAsks: handsAsks ?? this.handsAsks,
     handsKeeps: handsKeeps ?? this.handsKeeps,
     handsListens: handsListens ?? this.handsListens,
+    handsHoldToTalk: handsHoldToTalk ?? this.handsHoldToTalk,
     handsSkipsAside: handsSkipsAside ?? this.handsSkipsAside,
     handsNote: handsNote ?? this.handsNote,
     handsPin: handsPin == null ? this.handsPin : handsPin(),
@@ -897,6 +903,7 @@ class const AppSettings({
     'handsAsks': handsAsks,
     'handsKeeps': handsKeeps,
     'handsListens': handsListens,
+    'handsHoldToTalk': handsHoldToTalk,
     'handsSkipsAside': handsSkipsAside,
     'handsNote': handsNote,
     'handsPin': handsPin?.toJson(),
@@ -1003,6 +1010,7 @@ class const AppSettings({
     handsAsks: json['handsAsks'] == true,
     handsKeeps: json['handsKeeps'] != false,
     handsListens: json['handsListens'] != false,
+    handsHoldToTalk: json['handsHoldToTalk'] == true,
     handsSkipsAside: json['handsSkipsAside'] == true,
     handsNote: json['handsNote'] as String? ?? '',
     handsPin: json['handsPin'] is Map
@@ -1131,6 +1139,7 @@ const restorableSettings = <String, List<String>>{
   'Ask first': ['handsAsks'],
   'Keep Hands chats': ['handsKeeps'],
   'Listen when it opens': ['handsListens'],
+  'Hold a key to talk': ['handsHoldToTalk'],
   'Skip what is not for Hands': ['handsSkipsAside'],
   'Your voice': [],
   'Your name': [],

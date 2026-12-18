@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:ashlar_icons/ashlar_icons.dart';
 import 'package:flutter/services.dart';
@@ -131,7 +132,7 @@ class _HandsBarState extends State<HandsBar> {
     final shown = hands.marks.lastOrNull;
     final last = _his;
     if (shown != null && shown.words.isNotEmpty && _newer(shown.id, last)) return shown.words;
-    return last?.text ?? (hands.listening ? "I'm listening." : 'What should I do?');
+    return last?.text ?? (hands.listening ? hands.listeningLine : 'What should I do?');
   }
 
   /// Something new to say: up for as long as it takes to read.
@@ -197,7 +198,11 @@ class _HandsBarState extends State<HandsBar> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
       return CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyD, meta: true): () =>
+          SingleActivator(
+            LogicalKeyboardKey.keyD,
+            meta: Platform.isMacOS,
+            control: !Platform.isMacOS,
+          ): () =>
               unawaited(hands.listen(on: !hands.listening)),
           const SingleActivator(LogicalKeyboardKey.keyW, meta: true): () =>
               unawaited(hands.close()),
@@ -447,7 +452,7 @@ class _HandsBarState extends State<HandsBar> {
       return said(shown.words, big);
     }
     if (last == null) {
-      return said(hands.listening ? "I'm listening." : 'What should I do?', big);
+      return said(hands.listening ? hands.listeningLine : 'What should I do?', big);
     }
     return switch (last.who) {
       .did => said(last.text, soft.copyWith(fontWeight: .w600, color: ink), lines: 2),
