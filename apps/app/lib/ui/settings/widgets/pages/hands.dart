@@ -56,20 +56,8 @@ class _HandsPageState extends State<_HandsPage> {
   Widget build(BuildContext context) {
     final t = AshlarTheme.of(context);
     final vm = widget.vm, s = vm.settings;
-    if (Desktop.current != Desktop.mac) {
-      return const _Page(
-        children: [
-          _Heading('Hands', first: true),
-          _Row(
-            title: 'Use this computer by talking',
-            description:
-                'Not on this computer yet. Hands works on a Mac today. Windows needs its controls '
-                'read through UI Automation, and Linux through AT-SPI: neither is built.',
-            control: SizedBox.shrink(),
-          ),
-        ],
-      );
-    }
+    final mac = Desktop.current == Desktop.mac;
+    final talkKey = context.read<HandsScreen?>()?.talkKey;
     return _Page(
       children: [
         const _Heading('Hands', first: true),
@@ -77,7 +65,8 @@ class _HandsPageState extends State<_HandsPage> {
           title: 'Use this computer by talking',
           description:
               'Say or type what you want done in any app, and watch it happen. What '
-              'you tell it to do, it does, without asking again. Moving the mouse makes it wait; Esc twice stops it.',
+              'you tell it to do, it does, without asking again. '
+              '${talkKey == null ? 'Stop on its bar stops it.' : 'Moving the mouse makes it wait; Esc twice stops it.'}',
           control: Button(
             variant: .outline,
             size: .sm,
@@ -124,11 +113,25 @@ class _HandsPageState extends State<_HandsPage> {
         ),
         _Row(
           title: 'Listen when it opens',
-          description: 'The microphone is on from the start. ⌘D turns it off and on.',
+          description:
+              'The microphone is on from the start. ${mac ? '⌘D' : 'Ctrl+D'} turns it off and on.',
           control: Switch(
             value: s.handsListens,
             semanticLabel: 'Listen when it opens',
             onChanged: (v) => vm.update(s.copyWith(handsListens: v)),
+          ),
+        ),
+        _Row(
+          title: 'Hold a key to talk',
+          description: talkKey == null
+              ? 'Off on this computer: the desktop gave Helmy no shortcut to hold, so it hears '
+                    'everything said while it listens.'
+              : 'Off, it hears everything said while it listens, hands off. On, it hears only '
+                    'while you hold $talkKey, and knows it is you without your voice.',
+          control: Switch(
+            value: s.handsHoldToTalk && talkKey != null,
+            semanticLabel: 'Hold a key to talk',
+            onChanged: talkKey == null ? null : (v) => vm.update(s.copyWith(handsHoldToTalk: v)),
           ),
         ),
         const _VoiceRow(),
@@ -202,15 +205,15 @@ class _HandsPageState extends State<_HandsPage> {
             ),
           ),
         ),
-        const _Row(
+        _Row(
           title: 'What is sent',
           description:
               'With each step, the text of the window in front and the titles of the other open '
               'windows go to the connection it runs on, and a picture of the whole screen when '
               'your words are about how it looks, when a step changed nothing it can read, or when '
               'it asks for one. The names of your apps and projects go once, so spoken names are read right. '
-              'Nothing else leaves this computer. Speech is recognized on this computer '
-              'where macOS can, else by Apple.',
+              'Nothing else leaves this computer. Speech is recognized on this computer'
+              '${mac ? ' where macOS can, else by Apple' : ''}.',
           control: SizedBox.shrink(),
         ),
         const _Heading('History'),

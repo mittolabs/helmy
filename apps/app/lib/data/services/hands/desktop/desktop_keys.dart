@@ -24,6 +24,16 @@ class DesktopKeys {
   final _person = StreamController<void>.broadcast();
   Stream<HandsKey> get keys => _keys.stream;
   Stream<void> get person => _person.stream;
+  final _talk = StreamController<bool>.broadcast();
+
+  /// The talk key held (true) or let go (false).
+  Stream<bool> get talk => _talk.stream;
+  bool _talking = false;
+
+  /// The talk key as the person would name it: right Ctrl where keys are read
+  /// as they are, and on Wayland the desktop's shortcut, once it has one.
+  String? get talkKey => canHear ? 'right Ctrl' : _talkShortcut;
+  String? _talkShortcut;
 
   Timer? _poll;
   ({int key, List<String> mods})? _shortcut;
@@ -58,7 +68,10 @@ class DesktopKeys {
   (int, int)? _pointer;
 
   void _tick() {
-    final pressed = Platform.isWindows ? _Win.pressed : (_X.instance?.pressed() ?? const <int>{});
+    final all = Platform.isWindows ? _Win.pressed : (_X.instance?.pressed() ?? const <int>{});
+    // Right Ctrl: VK_RCONTROL, or X11's Control_R. Holding it is talking, not taking over.
+    final talkKey = Platform.isWindows ? 0xA3 : _X.instance?.code(0xFFE4);
+    final pressed = {...all}..remove(talkKey);
     final p = Platform.isWindows ? _Win.pointer() : _X.instance?.pointer();
     final agent = AgentInput.justNow;
     // The person's own: a key or the pointer moved, not by Hands a moment ago.
@@ -73,6 +86,8 @@ class DesktopKeys {
       ..clear()
       ..addAll(pressed);
     if (agent) return;
+    final talking = talkKey != null && all.contains(talkKey);
+    if (talking != _talking) _talk.add(_talking = talking);
     final esc = Platform.isWindows ? 0x1B : _X.instance?.code(0xFF1B);
     if (esc != null && went.contains(esc)) {
       final now = DateTime.now();
@@ -145,7 +160,7 @@ class DesktopKeys {
         'session_handle_token': const DBusString('helmykeys'),
       });
       final session = DBusObjectPath(created['session_handle']!.asString());
-      await request('BindShortcuts', [
+      final bound = await request('BindShortcuts', [
         session,
         DBusArray(DBusSignature('(sa{sv})'), [
           DBusStruct([
@@ -155,9 +170,23 @@ class DesktopKeys {
               'preferred_trigger': const DBusString('<Shift><Alt>space'),
             }),
           ]),
+          DBusStruct([
+            const DBusString('talk-hands'),
+            DBusDict.stringVariant({
+              'description': const DBusString('Hold to talk to Helmy Hands'),
+              'preferred_trigger': const DBusString('<Ctrl><Alt>space'),
+            }),
+          ]),
         ]),
         const DBusString(''),
       ], {});
+      // What the desktop bound the talk shortcut to, as it names it.
+      for (final b in bound['shortcuts']?.asArray() ?? const <DBusValue>[]) {
+        final v = b.asStruct();
+        if (v[0].asString() != 'talk-hands') continue;
+        final named = v[1].asStringVariantDict()['trigger_description']?.asString();
+        _talkShortcut = named == null || named.isEmpty ? 'the talk shortcut' : named;
+      }
       DBusSignalStream(
         bus,
         interface: 'org.freedesktop.portal.GlobalShortcuts',
@@ -165,6 +194,14 @@ class DesktopKeys {
       ).listen((s) {
         final id = s.values[1].asString();
         if (id == 'open-hands') _keys.add(HandsKey.open);
+        if (id == 'talk-hands' && !_talking) _talk.add(_talking = true);
+      });
+      DBusSignalStream(
+        bus,
+        interface: 'org.freedesktop.portal.GlobalShortcuts',
+        name: 'Deactivated',
+      ).listen((s) {
+        if (s.values[1].asString() == 'talk-hands' && _talking) _talk.add(_talking = false);
       });
     } on Object {
       // No portal for it (older desktops): Hands opens from Helmy itself.

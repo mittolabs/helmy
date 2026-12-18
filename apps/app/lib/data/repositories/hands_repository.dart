@@ -108,6 +108,7 @@ class HandsRepository extends ChangeNotifier {
       _screen.person.listen((_) => _personAt = DateTime.now()),
       _screen.heard.listen(_onHeard),
       _screen.speaking.listen(_onVoice),
+      _screen.talk.listen(_onTalk),
     ]);
   }
 
@@ -218,6 +219,8 @@ class HandsRepository extends ChangeNotifier {
   Future<void> close() async {
     if (!isOpen) return;
     _cutShort();
+    _keyHeld = false;
+    _letGo = null;
     await listen(on: false);
     state = .off;
     lines.clear();
@@ -985,6 +988,39 @@ class HandsRepository extends ChangeNotifier {
 
   bool get _talking => _voice || hearing.isNotEmpty;
 
+  /// Whether it hears only while the talk key is held: as set, where a held key can be heard.
+  bool get _holdToTalk => _settings().handsHoldToTalk && _screen.talkKey != null;
+
+  /// The talk key is held now; [_letGo]: when it was let go, till what was said ends.
+  bool _keyHeld = false;
+  DateTime? _letGo;
+
+  /// Whether what is heard now counts: always, unless it waits for the talk key.
+  bool get _mayHear =>
+      !_holdToTalk ||
+      _keyHeld ||
+      (_letGo != null && DateTime.now().difference(_letGo!) < const Duration(seconds: 3));
+
+  /// What the bar says while it listens and nothing has been said.
+  String get listeningLine => _holdToTalk ? 'Hold ${_screen.talkKey} and talk.' : "I'm listening.";
+
+  void _onTalk(bool on) {
+    if (!isOpen || !_holdToTalk || on == _keyHeld) return;
+    _keyHeld = on;
+    log?.add('talk', {'text': on ? 'Held' : 'Let go'});
+    if (on) {
+      _letGo = null;
+      if (!listening) unawaited(listen(on: true));
+      return;
+    }
+    _letGo = DateTime.now();
+    unawaited(_screen.settle());
+    // Words come about a second after the voice: the last of them end then.
+    Timer(const Duration(milliseconds: 900), () {
+      if (!_keyHeld && _letGo != null && hearing.isNotEmpty) unawaited(_screen.settle());
+    });
+  }
+
   void _began(Duration soon) {
     if (_talking || _whole.isEmpty) return;
     _goesOn = DateTime.now().difference(_endedAt) < soon;
@@ -994,7 +1030,7 @@ class HandsRepository extends ChangeNotifier {
   bool get speaking => _voice;
 
   void _onVoice(bool on) {
-    if (!listening) return;
+    if (!listening || (on && !_mayHear)) return;
     if (on) _began(const Duration(milliseconds: 1200));
     if (_voice != on) notifyListeners();
     _voice = on;
@@ -1040,6 +1076,16 @@ class HandsRepository extends ChangeNotifier {
   /// recognizer knows its end by silence, not by words coming in slowly.
   void _onHeard(({String text, bool last}) heard) {
     if (!listening) return;
+    if (!_mayHear) {
+      // Not while the talk key is up: words in the room are not for Hands.
+      if (hearing.isNotEmpty || _voice) {
+        hearing = '';
+        _voice = false;
+        notifyListeners();
+      }
+      return;
+    }
+    if (heard.last && !_keyHeld) _letGo = null;
     final h = (text: withHelmy(heard.text), last: heard.last);
     final v = h.last ? _screen.lastVoice : null;
     if (h.last) {
@@ -1050,7 +1096,8 @@ class HandsRepository extends ChangeNotifier {
       });
     }
     // Someone else, or a voice from a speaker: not the person's to act on. Stop is anyone's.
-    if (h.last && !_theirs(v) && !meansStop(h.text)) {
+    // Held, the talk key says whose it is.
+    if (h.last && !_holdToTalk && !_theirs(v) && !meansStop(h.text)) {
       hearing = '';
       _voice = false;
       if (h.text.contains(RegExp(r'[\p{L}\p{N}]', unicode: true))) {
@@ -1159,7 +1206,7 @@ class HandsRepository extends ChangeNotifier {
         .lastWhere((l) => l.who == .agent && !l.ack, orElse: () => HandsLine(.agent, ''))
         .text;
     final asked = last.trimRight().endsWith('?') || _inTurn;
-    if (_settings().handsSkipsAside && !asked && whole == null) {
+    if (_settings().handsSkipsAside && !asked && whole == null && !_holdToTalk) {
       final epoch = _epoch;
       final before = lines
           .lastWhere((l) => l.who == .you || l.who == .aside, orElse: () => HandsLine(.you, ''))

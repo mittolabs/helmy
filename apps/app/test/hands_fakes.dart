@@ -16,6 +16,15 @@ class FakeScreen implements HandsScreen {
   final personIn = StreamController<void>.broadcast(sync: true);
   final heardIn = StreamController<({String text, bool last})>.broadcast(sync: true);
   final speakingIn = StreamController<bool>.broadcast(sync: true);
+  final talkIn = StreamController<bool>.broadcast(sync: true);
+
+  /// Null: no talk key here, so everything heard counts.
+  @override
+  String? talkKey;
+  @override
+  Stream<bool> get talk => talkIn.stream;
+  @override
+  Future<void> settle() async => did.add('settle');
   final did = <String>[];
   String? cannotListen;
 

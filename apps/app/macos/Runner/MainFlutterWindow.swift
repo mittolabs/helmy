@@ -1274,6 +1274,12 @@ final class Dictation {
     return nil
   }
 
+  /// The talk key was let go: what was said ends now, not after a pause.
+  func settle() {
+    guard let quiet, quiet.isValid else { return }
+    quiet.fire()
+  }
+
   /// A pause after words ends them.
   private func waitForQuiet() {
     quiet?.invalidate()

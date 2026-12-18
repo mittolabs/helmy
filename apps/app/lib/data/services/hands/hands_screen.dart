@@ -44,6 +44,16 @@ abstract class HandsScreen {
 
   Future<void> listenForKeys(({int key, List<String> mods})? shortcut);
 
+  /// The talk key, held (true) or let go (false), in any app.
+  Stream<bool> get talk;
+
+  /// The talk key, as the person would name it; null where a held key cannot
+  /// be heard, and Hands hears everything said instead.
+  String? get talkKey;
+
+  /// Ends the sentence being said now, not after a pause: the talk key was let go.
+  Future<void> settle();
+
   /// Shows the bar (in the corner it was left in), or takes it away.
   Future<void> bar({required bool on});
 
@@ -117,6 +127,8 @@ class ChannelHandsScreen implements HandsScreen {
           _keys.add(.esc);
         case 'person':
           _person.add(null);
+        case 'talk' when a is Map:
+          _talk.add(a['on'] == true);
         case 'heard' when a is Map:
           if (a['final'] == true) {
             lastVoice = (
@@ -144,6 +156,7 @@ class ChannelHandsScreen implements HandsScreen {
   final MacNative _native;
   final _keys = StreamController<HandsKey>.broadcast();
   final _person = StreamController<void>.broadcast();
+  final _talk = StreamController<bool>.broadcast();
   final _heard = StreamController<({String text, bool last})>.broadcast();
   final _views = StreamController<HandsViews>.broadcast();
   final _side = StreamController<String>.broadcast();
@@ -173,6 +186,12 @@ class ChannelHandsScreen implements HandsScreen {
   @override
   Future<void> listenForKeys(({int key, List<String> mods})? shortcut) =>
       _call('keys', {'key': shortcut?.key, 'mods': shortcut?.mods});
+  @override
+  Stream<bool> get talk => _talk.stream;
+  @override
+  String? get talkKey => 'right Option';
+  @override
+  Future<void> settle() => _call('settle');
   @override
   Future<void> bar({required bool on}) => _call('bar', {'on': on});
   @override
